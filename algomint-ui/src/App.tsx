@@ -851,7 +851,7 @@ const Trainer: FC = () => {
     </section>
   );
 };
-
+// this secton have been changed by backend team
 const Enroll: FC = () => {
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
