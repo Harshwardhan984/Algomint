@@ -36,5 +36,159 @@
     @apply inline-flex items-center justify-center px-6 py-3 rounded-full border border-electric text-electric text-sm font-semibold bg-electric/10 hover:bg-electric/20 transition;
     box-shadow: 0 0 24px rgba(30, 144, 255, 0.45);
   }
-}
 
+  .hover-lift {
+    @apply transition-all duration-200 ease-out;
+  }
+
+  .hover-lift:hover {
+    @apply -translate-y-0.5;
+  }
+
+  .hover-scale {
+    @apply transition-transform duration-200 ease-out;
+  }
+
+  .hover-scale:hover {
+    transform: scale(1.02);
+  }
+
+  .hover-link {
+    @apply transition-colors duration-200 ease-out;
+  }
+
+  @keyframes shine {
+    0% {
+      transform: translateX(-100%);
+    }
+
+    100% {
+      transform: translateX(100%);
+    }
+  }
+
+  .why-us-card-shine {
+    @apply absolute inset-0 overflow-hidden rounded-2xl pointer-events-none;
+  }
+
+  .why-us-card-shine::before {
+    content: '';
+    @apply absolute inset-0 rounded-2xl;
+    background: linear-gradient(180deg,
+        rgba(255, 255, 255, 0.12) 0%,
+        rgba(255, 255, 255, 0.04) 25%,
+        transparent 60%);
+  }
+
+  .why-us-card-shine::after {
+    content: '';
+    @apply absolute inset-0 rounded-2xl;
+    background: linear-gradient(105deg,
+        transparent 0%,
+        transparent 35%,
+        rgba(255, 255, 255, 0.15) 50%,
+        transparent 65%,
+        transparent 100%);
+    animation: shine 6s ease-in-out infinite;
+  }
+
+  /* ── Snake / Caterpillar Trail ── */
+  @keyframes snakeTrail {
+    0% {
+      background-position: -200% 0;
+    }
+
+    100% {
+      background-position: 200% 0;
+    }
+  }
+
+  @keyframes cardFloat {
+
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+
+    50% {
+      transform: translateY(-6px);
+    }
+  }
+
+  @keyframes glowPulse {
+
+    0%,
+    100% {
+      opacity: 0.5;
+      box-shadow: 0 0 8px rgba(30, 144, 255, 0.3);
+    }
+
+    50% {
+      opacity: 1;
+      box-shadow: 0 0 20px rgba(30, 144, 255, 0.6), 0 0 40px rgba(30, 144, 255, 0.2);
+    }
+  }
+
+  .daily-trail {
+    height: 2px;
+    background: linear-gradient(90deg,
+        transparent 0%,
+        rgba(30, 144, 255, 0.05) 10%,
+        rgba(30, 144, 255, 0.6) 35%,
+        rgba(245, 166, 35, 0.8) 50%,
+        rgba(30, 144, 255, 0.6) 65%,
+        rgba(30, 144, 255, 0.05) 90%,
+        transparent 100%);
+    background-size: 200% 100%;
+    animation: snakeTrail 3s ease-in-out infinite;
+    border-radius: 999px;
+  }
+
+  .daily-card-float {
+    animation: cardFloat 3s ease-in-out infinite;
+  }
+
+  .daily-card-float:nth-child(1) {
+    animation-delay: 0s;
+  }
+
+  .daily-card-float:nth-child(2) {
+    animation-delay: 0.4s;
+  }
+
+  .daily-card-float:nth-child(3) {
+    animation-delay: 0.8s;
+  }
+
+  .daily-card-float:nth-child(4) {
+    animation-delay: 1.2s;
+  }
+
+  .daily-card-float:nth-child(5) {
+    animation-delay: 1.6s;
+  }
+
+  .daily-dot {
+    animation: glowPulse 2.5s ease-in-out infinite;
+  }
+
+  .daily-dot:nth-child(1) {
+    animation-delay: 0s;
+  }
+
+  .daily-dot:nth-child(2) {
+    animation-delay: 0.5s;
+  }
+
+  .daily-dot:nth-child(3) {
+    animation-delay: 1s;
+  }
+
+  .daily-dot:nth-child(4) {
+    animation-delay: 1.5s;
+  }
+
+  .daily-dot:nth-child(5) {
+    animation-delay: 2s;
+  }
+}

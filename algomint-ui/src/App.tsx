@@ -1,6 +1,8 @@
-import type { FC } from 'react';
+import { useState, type FC } from 'react';
 import { motion } from 'framer-motion';
 import './index.css';
+import logoImage from '../logo.png';
+import trainerImage from '../picture.png';
 
 const navLinks = [
   { href: '#home', label: 'Home' },
@@ -38,34 +40,53 @@ const Navbar: FC = () => {
   return (
     <header className="sticky top-0 z-40 border-b border-white/5 bg-navy/90 backdrop-blur-xl">
       <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 md:py-4">
-        <a href="#home" className="flex items-center gap-2">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-electric to-gold text-xs font-bold tracking-widest shadow-glow-blue">
-            AS
+        <motion.a
+          href="#home"
+          className="flex items-center gap-2"
+          whileHover={{ scale: 1.02 }}
+          whileTap={{ scale: 0.98 }}
+          transition={{ duration: 0.2, ease: 'easeOut' }}
+        >
+          <div className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-electric to-gold shadow-glow-blue">
+            <img
+              src={logoImage}
+              alt="Algomint Technologies logo"
+              className="h-full w-full object-cover"
+              loading="lazy"
+            />
           </div>
           <div className="leading-tight">
             <p className="text-sm font-semibold tracking-[0.18em] text-electric">
               ALGOMINT <span className="text-gold">TECHNOLOGIES</span>
             </p>
-            <p className="text-[11px] text-white/60">Pune · Coding & Internship Programs</p>
+            <p className="text-[11px] text-white/60">Coding & Internship Programs</p>
           </div>
-        </a>
+        </motion.a>
 
         <nav className="hidden items-center gap-8 text-xs font-medium text-white/70 md:flex">
           {navLinks.map((link) => (
-            <a
+            <motion.a
               key={link.href}
               href={link.href}
-              className="transition-colors hover:text-gold"
+              className="hover-link hover:text-gold"
+              whileHover={{ y: -1 }}
+              whileTap={{ y: 0 }}
+              transition={{ duration: 0.2, ease: 'easeOut' }}
             >
               {link.label}
-            </a>
+            </motion.a>
           ))}
-          <a
-            href="#enroll"
+          <motion.a
+            href="https://forms.cloud.microsoft/r/qTrwWKqwde?origin=lprLink"
+            target="_blank"
+            rel="noreferrer"
             className="btn-primary-gradient whitespace-nowrap text-xs font-semibold"
+            whileHover={{ scale: 1.03 }}
+            whileTap={{ scale: 0.98 }}
+            transition={{ duration: 0.2, ease: 'easeOut' }}
           >
             Book Free Demo
-          </a>
+          </motion.a>
         </nav>
       </div>
     </header>
@@ -92,12 +113,15 @@ const Hero: FC = () => {
           animate={{ opacity: 1, x: 0 }}
           transition={{ duration: 0.8, ease: 'easeOut' }}
         >
-          <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[11px] text-white/80 shadow-glow-blue">
-            <span className="text-base">🚀</span>
+          <motion.div
+            className="inline-flex cursor-default items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[11px] text-white/80 shadow-glow-blue"
+            whileHover={{ scale: 1.02 }}
+            transition={{ duration: 0.2, ease: 'easeOut' }}
+          >
             <span className="uppercase tracking-[0.18em] text-[10px] font-semibold text-gold">
               Training & Internship Program
             </span>
-          </div>
+          </motion.div>
 
           <h1 className="text-balance text-3xl font-semibold leading-[1.1] text-white md:text-4xl lg:text-5xl">
             Become a{' '}
@@ -108,7 +132,7 @@ const Hero: FC = () => {
           </h1>
 
           <p className="text-sm font-medium text-gold md:text-base">
-            Kickstart your tech career with expert-led live courses in Pune.
+            Kickstart your tech career with expert-led live courses.
           </p>
 
           <p className="max-w-md text-sm text-white/70 md:text-[15px]">
@@ -117,12 +141,26 @@ const Hero: FC = () => {
           </p>
 
           <div className="flex flex-wrap items-center gap-3">
-            <a href="#enroll" className="btn-primary-gradient text-xs md:text-sm">
+            <motion.a
+              href="#enroll"
+              className="btn-primary-gradient text-xs md:text-sm"
+              whileHover={{ scale: 1.03, y: -1 }}
+              whileTap={{ scale: 0.98 }}
+              transition={{ duration: 0.2, ease: 'easeOut' }}
+            >
               Enroll Now
-            </a>
-            <a href="#enroll" className="btn-outline-electric text-xs md:text-sm">
+            </motion.a>
+            <motion.a
+              href="https://forms.cloud.microsoft/r/qTrwWKqwde?origin=lprLink"
+              target="_blank"
+              rel="noreferrer"
+              className="btn-outline-electric text-xs md:text-sm"
+              whileHover={{ scale: 1.03, y: -1 }}
+              whileTap={{ scale: 0.98 }}
+              transition={{ duration: 0.2, ease: 'easeOut' }}
+            >
               Book Free Demo Class
-            </a>
+            </motion.a>
           </div>
 
           <motion.div
@@ -142,7 +180,10 @@ const Hero: FC = () => {
           animate={{ opacity: 1, x: 0 }}
           transition={{ duration: 0.8, ease: 'easeOut', delay: 0.1 }}
         >
-          <div className="glass-card relative mx-auto max-w-md border-white/10 bg-white/5 p-5 shadow-glow-blue">
+          <motion.div
+            className="glass-card relative mx-auto max-w-md cursor-default border-white/10 bg-white/5 p-5 shadow-glow-blue"
+            whileHover={{ y: -4, transition: { duration: 0.2, ease: 'easeOut' } }}
+          >
             <div className="absolute -right-6 -top-6 h-16 w-16 rounded-full border border-electric/60 bg-electric/20 blur-xl" />
             <div className="absolute -bottom-10 left-10 h-24 w-24 rounded-full border border-gold/60 bg-gold/15 blur-3xl" />
 
@@ -150,7 +191,7 @@ const Hero: FC = () => {
               <div className="flex items-center gap-3">
                 <div className="h-12 w-12 overflow-hidden rounded-2xl border border-gold/60 bg-white/5">
                   <img
-                    src="/algomint.jpeg"
+                    src={logoImage}
                     alt="Algomint Technologies logo"
                     className="h-full w-full object-cover"
                     loading="lazy"
@@ -165,18 +206,21 @@ const Hero: FC = () => {
               </div>
 
               <div className="grid grid-cols-3 gap-2 text-center text-[11px]">
-                <div className="rounded-xl bg-black/40 p-3">
-                  <p className="text-lg font-semibold text-gold">500+</p>
-                  <p className="mt-1 text-white/60">Students</p>
-                </div>
-                <div className="rounded-xl bg-black/40 p-3">
-                  <p className="text-lg font-semibold text-electric">3</p>
-                  <p className="mt-1 text-white/60">Courses</p>
-                </div>
-                <div className="rounded-xl bg-black/40 p-3">
-                  <p className="text-lg font-semibold text-gold">90</p>
-                  <p className="mt-1 text-white/60">Days</p>
-                </div>
+                {[
+                  { value: 'Live', label: 'Interactive Sessions', color: 'text-gold' },
+                  { value: '3', label: 'Courses', color: 'text-electric' },
+                  { value: '90', label: 'Days', color: 'text-gold' },
+                ].map((stat) => (
+                  <motion.div
+                    key={stat.label}
+                    className="cursor-default rounded-xl bg-black/40 p-3"
+                    whileHover={{ scale: 1.03, y: -2 }}
+                    transition={{ duration: 0.2, ease: 'easeOut' }}
+                  >
+                    <p className={`text-lg font-semibold ${stat.color}`}>{stat.value}</p>
+                    <p className="mt-1 text-white/60">{stat.label}</p>
+                  </motion.div>
+                ))}
               </div>
 
               <p className="text-[11px] text-white/60">
@@ -184,7 +228,7 @@ const Hero: FC = () => {
                 preparation tailored for Indian tech careers.
               </p>
             </div>
-          </div>
+          </motion.div>
         </motion.div>
       </div>
     </section>
@@ -197,13 +241,19 @@ interface StatBadgeProps {
 }
 
 const StatBadge: FC<StatBadgeProps> = ({ label, value }) => (
-  <div className="flex items-center gap-2 rounded-full border border-white/10 bg-black/40 px-3 py-1.5 backdrop-blur">
+  <motion.div
+    className="flex cursor-default items-center gap-2 rounded-full border border-white/10 bg-black/40 px-3 py-1.5 backdrop-blur"
+    whileHover={{ scale: 1.05, y: -1 }}
+    transition={{ duration: 0.2, ease: 'easeOut' }}
+  >
     <span className="text-[11px] font-semibold text-gold">{value}</span>
     <span className="text-[10px] uppercase tracking-[0.16em] text-white/50">{label}</span>
-  </div>
+  </motion.div>
 );
 
 const Courses: FC = () => {
+  const [selectedCourse, setSelectedCourse] = useState<CourseCardProps | null>(null);
+
   return (
     <section
       id="courses"
@@ -234,12 +284,26 @@ const Courses: FC = () => {
             duration="3 Months · Live Daily Sessions"
             description="From beginner to job-ready Python developer with real-world projects and career preparation."
             highlights={[
-              'Month 1 — Python Foundations: Variables, loops, functions, lists, tuples, sets, dictionaries, debugging',
-              'Month 2 — Intermediate Python: OOP, file handling, exceptions, APIs, modules, data structures',
+              'Month 1 — Python Foundations',
+              'Month 2 — Intermediate Python',
               'Month 3 — Project + Career: Real-world project, Git, deployment basics, resume prep, mock interviews',
             ]}
             whoShouldJoin="Beginners, college students, graduates, and career switchers looking for a solid Python base."
             outcomes="Python Developer, automation scripts, backend fundamentals, strong foundation for internships."
+            onOpen={() => setSelectedCourse({
+              icon: '🐍',
+              title: 'Python Programming (Job-Oriented)',
+              badge: 'Most Popular',
+              duration: '3 Months · Live Daily Sessions',
+              description: 'From beginner to job-ready Python developer with real-world projects and career preparation.',
+              highlights: [
+                'Month 1 — Python Foundations',
+                'Month 2 — Intermediate Python',
+                'Month 3 — Project + Career: Real-world project, Git, deployment basics, resume prep, mock interviews',
+              ],
+              whoShouldJoin: 'Beginners, college students, graduates, and career switchers looking for a solid Python base.',
+              outcomes: 'Python Developer, automation scripts, backend fundamentals, strong foundation for internships.',
+            })}
           />
           <CourseCard
             icon="⚡"
@@ -248,12 +312,26 @@ const Courses: FC = () => {
             duration="3 Months · Live Daily Sessions"
             description="Master Data Structures and Algorithms with C++ — from zero to placement ready in 90 days."
             highlights={[
-              'Month 1 — C++ Foundations: Variables, loops, functions, arrays, strings, recursion, time & space complexity',
-              'Month 2 — Advanced DSA: Linked list, stack, queue, binary search, trees, BST, heaps, hashing, graphs, DP',
+              'Month 1 — C++ Foundations',
+              'Month 2 — Advanced DSA',
               'Month 3 — Project + Placements: Real project, optimization, resume, LinkedIn, mock interviews, company prep',
             ]}
             extra="Daily practice on LeetCode, CodeStudio, GeeksforGeeks, and CodeChef with structured tracking."
             outcomes="Preparation for product & service-based company interviews, on-campus and off-campus drives."
+            onOpen={() => setSelectedCourse({
+              icon: '⚡',
+              title: 'DSA with C++ (Placement Focused)',
+              badge: 'Placement Ready',
+              duration: '3 Months · Live Daily Sessions',
+              description: 'Master Data Structures and Algorithms with C++ — from zero to placement ready in 90 days.',
+              highlights: [
+                'Month 1 — C++ Foundations',
+                'Month 2 — Advanced DSA',
+                'Month 3 — Project + Placements: Real project, optimization, resume, LinkedIn, mock interviews, company prep',
+              ],
+              extra: 'Daily practice on LeetCode, CodeStudio, GeeksforGeeks, and CodeChef with structured tracking.',
+              outcomes: 'Preparation for product & service-based company interviews, on-campus and off-campus drives.',
+            })}
           />
           <CourseCard
             icon="🌐"
@@ -268,9 +346,24 @@ const Courses: FC = () => {
             ]}
             techStack="HTML5 · CSS3 · JavaScript · React.js · Node.js · MongoDB · Git"
             outcomes="Frontend, backend, or full stack development roles and strong internship profiles."
+            onOpen={() => setSelectedCourse({
+              icon: '🌐',
+              title: 'Full Stack Web Development (Industry Ready)',
+              badge: 'Industry Ready',
+              duration: '3 Months · Live Daily Sessions',
+              description: 'Frontend to backend mastery — build and deploy complete web applications from scratch.',
+              highlights: [
+                'Month 1 — Frontend: HTML5, CSS3, Flexbox/Grid, JavaScript, DOM, responsive design, Git & GitHub, mini projects',
+                'Month 2 — Backend: Node.js, Express.js, REST APIs, JWT auth, MongoDB/SQL, CRUD, middleware',
+                'Month 3 — Full Stack Project: API integration, deployment (Vercel/Render/Netlify), portfolio, resume, mocks',
+              ],
+              techStack: 'HTML5 · CSS3 · JavaScript · React.js · Node.js · MongoDB · Git',
+              outcomes: 'Frontend, backend, or full stack development roles and strong internship profiles.',
+            })}
           />
         </div>
       </div>
+      <CourseDetailsModal course={selectedCourse} onClose={() => setSelectedCourse(null)} />
     </section>
   );
 };
@@ -286,6 +379,7 @@ interface CourseCardProps {
   extra?: string;
   techStack?: string;
   outcomes: string;
+  onOpen?: () => void;
 }
 
 const CourseCard: FC<CourseCardProps> = ({
@@ -294,17 +388,18 @@ const CourseCard: FC<CourseCardProps> = ({
   badge,
   duration,
   description,
-  highlights,
-  whoShouldJoin,
-  extra,
-  techStack,
   outcomes,
+  onOpen,
 }) => {
   return (
     <motion.article
-      className="glass-card group flex flex-col border-t-2 border-t-gold/80 bg-gradient-to-b from-white/10 via-white/5 to-black/40 p-5 shadow-[0_20px_60px_rgba(15,23,42,0.85)] transition hover:-translate-y-2 hover:shadow-glow-gold"
-      whileHover={{ y: -6 }}
+      className="glass-card group flex cursor-pointer flex-col border-t-2 border-t-gold/80 bg-gradient-to-b from-white/10 via-white/5 to-black/40 p-5 shadow-[0_20px_60px_rgba(15,23,42,0.85)]"
+      whileHover={{ y: -6, transition: { duration: 0.25, ease: 'easeOut' } }}
       {...fadeInUp}
+      onClick={onOpen}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(event) => event.key === 'Enter' && onOpen?.()}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-2">
@@ -323,58 +418,148 @@ const CourseCard: FC<CourseCardProps> = ({
 
       <p className="mt-3 text-xs text-white/70">{description}</p>
 
-      <div className="mt-3 space-y-1.5 rounded-xl bg-black/40 p-3 text-[11px] text-white/70">
-        {highlights.map((item) => (
-          <p key={item} className="leading-relaxed">
-            {item}
-          </p>
-        ))}
-      </div>
-
-      {whoShouldJoin && (
-        <p className="mt-2 text-[11px] text-white/65">
-          <span className="font-semibold text-gold">Who should join:</span> {whoShouldJoin}
-        </p>
-      )}
-
-      {extra && (
-        <p className="mt-1.5 text-[11px] text-white/65">
-          <span className="font-semibold text-electric">Daily practice:</span> {extra}
-        </p>
-      )}
-
-      {techStack && (
-        <p className="mt-1.5 text-[11px] text-white/65">
-          <span className="font-semibold text-electric">Tech stack:</span> {techStack}
-        </p>
-      )}
-
       <p className="mt-2 text-[11px] text-white/65">
         <span className="font-semibold text-gold">Career outcomes:</span> {outcomes}
       </p>
 
-      <details className="mt-3 rounded-xl border border-white/10 bg-black/40 p-3 text-[11px] text-white/70">
-        <summary className="cursor-pointer list-none text-[11px] font-semibold text-electric">
-          View Full Curriculum
-        </summary>
-        <p className="mt-2 text-[11px] text-white/65">
-          Get the complete month-by-month breakdown, project details, and practice schedules during
-          the counseling call or via the downloadable curriculum PDF.
-        </p>
-      </details>
+      <p className="mt-3 rounded-xl border border-white/10 bg-black/40 p-3 text-[11px] text-white/65">
+        Tap the card to view full curriculum and details.
+      </p>
 
       <div className="mt-4 flex flex-wrap gap-2 text-[11px]">
-        <button type="button" className="btn-primary-gradient px-4 py-2 text-[11px]">
-          Enroll Now
-        </button>
-        <button
+        <motion.button
           type="button"
-          className="btn-outline-electric px-4 py-2 text-[11px]"
+          className="btn-primary-gradient px-4 py-2 text-[11px]"
+          onClick={(e) => { e.stopPropagation(); onOpen?.(); }}
+          whileHover={{ scale: 1.03 }}
+          whileTap={{ scale: 0.98 }}
+          transition={{ duration: 0.2, ease: 'easeOut' }}
         >
-          Download Curriculum
-        </button>
+          View Details
+        </motion.button>
       </div>
     </motion.article>
+  );
+};
+
+interface CourseDetailsModalProps {
+  course: CourseCardProps | null;
+  onClose: () => void;
+}
+
+const CourseDetailsModal: FC<CourseDetailsModalProps> = ({ course, onClose }) => {
+  if (!course) return null;
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/80 p-4 backdrop-blur-sm"
+      onClick={onClose}
+    >
+      <motion.div
+        initial={{ opacity: 0, scale: 0.95, y: 10 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{ type: 'spring', damping: 25, stiffness: 300 }}
+        className="relative my-6 flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-gold/20 bg-gradient-to-b from-[#0a0f1a] via-[#020617] to-black shadow-[0_0_60px_rgba(212,175,55,0.15),0_25px_80px_rgba(0,0,0,0.8)]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="absolute -right-20 -top-20 h-40 w-40 rounded-full bg-electric/10 blur-3xl" />
+        <div className="absolute -bottom-20 -left-20 h-40 w-40 rounded-full bg-gold/10 blur-3xl" />
+
+        <div className="relative sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-white/10 bg-[#020617]/95 px-6 py-5 backdrop-blur md:px-8">
+          <div className="flex items-start gap-4">
+            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-black/60 text-2xl ring-1 ring-gold/30">
+              {course.icon}
+            </div>
+            <div>
+              <span className="inline-block rounded-full bg-gold/15 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-gold ring-1 ring-gold/30">
+                {course.badge}
+              </span>
+              <h3 className="mt-2 text-xl font-bold text-white md:text-2xl">{course.title}</h3>
+              <p className="mt-1 text-sm text-gold/90">{course.duration}</p>
+            </div>
+          </div>
+          <motion.button
+            type="button"
+            onClick={onClose}
+            className="rounded-xl border border-white/15 px-4 py-2 text-sm font-medium text-white/80 transition-colors duration-200 hover:border-gold/40 hover:text-gold hover:bg-gold/5"
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.98 }}
+            transition={{ duration: 0.2, ease: 'easeOut' }}
+          >
+            Close
+          </motion.button>
+        </div>
+
+        <div className="relative overflow-y-auto px-6 py-5 md:px-8 md:py-6">
+          <p className="text-base leading-relaxed text-white/90 md:text-lg">{course.description}</p>
+
+          <div className="relative mt-6 rounded-xl border border-white/10 bg-white/5 p-4 md:p-5">
+            <h4 className="mb-3 text-sm font-bold uppercase tracking-wider text-electric">Curriculum</h4>
+            <ul className="space-y-2.5">
+              {course.highlights.map((item) => (
+                <li
+                  key={item}
+                  className="flex gap-3 text-sm leading-relaxed text-white/85 md:text-base"
+                >
+                  <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-gold/80" />
+                  {item}
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="relative mt-5 space-y-4">
+            {course.whoShouldJoin && (
+              <div className="rounded-xl border border-gold/20 bg-gold/5 p-4">
+                <p className="text-xs font-bold uppercase tracking-wider text-gold">Who should join</p>
+                <p className="mt-1.5 text-sm leading-relaxed text-white/90 md:text-base">
+                  {course.whoShouldJoin}
+                </p>
+              </div>
+            )}
+            {course.extra && (
+              <div className="rounded-xl border border-electric/20 bg-electric/5 p-4">
+                <p className="text-xs font-bold uppercase tracking-wider text-electric">
+                  Daily practice
+                </p>
+                <p className="mt-1.5 text-sm leading-relaxed text-white/90 md:text-base">
+                  {course.extra}
+                </p>
+              </div>
+            )}
+            {course.techStack && (
+              <div className="rounded-xl border border-electric/20 bg-electric/5 p-4">
+                <p className="text-xs font-bold uppercase tracking-wider text-electric">Tech stack</p>
+                <p className="mt-1.5 text-sm font-medium text-white/90 md:text-base">
+                  {course.techStack}
+                </p>
+              </div>
+            )}
+            <div className="rounded-xl border border-gold/20 bg-gold/5 p-4">
+              <p className="text-xs font-bold uppercase tracking-wider text-gold">Career outcomes</p>
+              <p className="mt-1.5 text-sm leading-relaxed text-white/90 md:text-base">
+                {course.outcomes}
+              </p>
+            </div>
+          </div>
+
+          <motion.a
+            href="https://forms.cloud.microsoft/r/qTrwWKqwde?origin=lprLink"
+            target="_blank"
+            rel="noreferrer"
+            className="relative mt-6 block w-full rounded-xl bg-gradient-to-r from-electric to-electric/80 py-3.5 text-center text-sm font-semibold text-white shadow-glow-blue transition hover:from-electric/90 hover:to-electric/70 hover:shadow-[0_0_30px_rgba(30,144,255,0.4)]"
+            whileHover={{ scale: 1.01 }}
+            whileTap={{ scale: 0.99 }}
+            transition={{ duration: 0.2, ease: 'easeOut' }}
+          >
+            Book Free Demo
+          </motion.a>
+        </div>
+      </motion.div>
+    </motion.div>
   );
 };
 
@@ -435,20 +620,30 @@ const WhyUs: FC = () => {
         </motion.div>
 
         <div className="mt-10 grid gap-4 md:grid-cols-3">
-          {items.map((item) => (
-            <motion.div
-              key={item.title}
-              className="glass-card border border-gold/20 bg-white/5 p-4 shadow-[0_18px_50px_rgba(15,23,42,0.9)]"
-              whileHover={{ y: -4 }}
-              {...fadeInUp}
-            >
-              <div className="flex items-center gap-2">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gold/15 text-lg">
-                  {item.icon}
+          {items.map((item, index) => (
+            <motion.div key={item.title} {...fadeInUp}>
+              <motion.div
+                className="glass-card relative overflow-hidden border border-gold/30 bg-white/5 p-4 shadow-[0_18px_50px_rgba(15,23,42,0.9),inset_0_1px_0_0_rgba(255,255,255,0.08),0_0_40px_rgba(212,175,55,0.08)]"
+                animate={{ y: [0, -6, 0] }}
+                transition={{
+                  duration: 1 + index * 0.12,
+                  repeat: Infinity,
+                  ease: 'easeInOut',
+                  repeatType: 'loop',
+                }}
+                whileHover={{ y: -4, scale: 1.01 }}
+              >
+                <div className="why-us-card-shine pointer-events-none" aria-hidden />
+                <div className="relative">
+                  <div className="flex items-center gap-2">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gold/15 text-lg">
+                      {item.icon}
+                    </div>
+                    <h3 className="text-sm font-semibold">{item.title}</h3>
+                  </div>
+                  <p className="mt-2 text-[11px] text-white/70">{item.text}</p>
                 </div>
-                <h3 className="text-sm font-semibold">{item.title}</h3>
-              </div>
-              <p className="mt-2 text-[11px] text-white/70">{item.text}</p>
+              </motion.div>
             </motion.div>
           ))}
         </div>
@@ -465,6 +660,26 @@ const DailyFormat: FC = () => {
     { title: 'Doubt Clearing Next Class', text: 'Dedicated time to clarify all previous doubts.' },
     { title: 'Weekly Project Review', text: 'Feedback on your code, project progress, and clarity.' },
   ];
+
+  const containerVariants = {
+    hidden: {},
+    visible: {
+      transition: {
+        staggerChildren: 0.18,
+        delayChildren: 0.2,
+      },
+    },
+  };
+
+  const cardVariants = {
+    hidden: { opacity: 0, x: -60, scale: 0.92 },
+    visible: {
+      opacity: 1,
+      x: 0,
+      scale: 1,
+      transition: { duration: 0.6, ease: [0.25, 0.1, 0.25, 1] as [number, number, number, number] },
+    },
+  };
 
   return (
     <section
@@ -486,13 +701,38 @@ const DailyFormat: FC = () => {
           </p>
         </motion.div>
 
-        <div className="mt-10 grid gap-4 md:grid-cols-5">
+        {/* Snake trail connecting dots */}
+        <motion.div
+          className="mx-auto mt-10 hidden max-w-5xl items-center md:flex"
+          initial={{ opacity: 0 }}
+          whileInView={{ opacity: 1 }}
+          viewport={{ once: true, amount: 0.5 }}
+          transition={{ duration: 0.8, delay: 0.3 }}
+        >
+          {steps.map((_, i) => (
+            <div key={i} className="flex flex-1 items-center last:flex-none">
+              <div className="daily-dot h-3 w-3 rounded-full bg-electric/70 shadow-[0_0_10px_rgba(30,144,255,0.5)]" />
+              {i < steps.length - 1 && (
+                <div className="daily-trail mx-0 h-[2px] flex-1" />
+              )}
+            </div>
+          ))}
+        </motion.div>
+
+        {/* Step cards with staggered caterpillar entrance */}
+        <motion.div
+          className="mt-4 grid gap-4 md:grid-cols-5"
+          variants={containerVariants}
+          initial="hidden"
+          whileInView="visible"
+          viewport={{ once: true, amount: 0.2 }}
+        >
           {steps.map((step, index) => (
             <motion.div
               key={step.title}
-              className="glass-card relative flex flex-col border-white/10 bg-gradient-to-b from-white/10 via-white/5 to-black/40 p-4 text-[11px]"
-              {...fadeInUp}
-              transition={{ duration: 0.6, delay: index * 0.06 }}
+              className="daily-card-float glass-card relative flex cursor-default flex-col border-white/10 bg-gradient-to-b from-white/10 via-white/5 to-black/40 p-4 text-[11px]"
+              variants={cardVariants}
+              whileHover={{ y: -6, scale: 1.03, transition: { duration: 0.25, ease: 'easeOut' } }}
             >
               <div className="mb-2 flex items-center justify-between gap-2">
                 <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-electric/20 text-[11px] font-semibold text-electric">
@@ -504,7 +744,7 @@ const DailyFormat: FC = () => {
               <p className="mt-2 text-white/70">{step.text}</p>
             </motion.div>
           ))}
-        </div>
+        </motion.div>
       </div>
     </section>
   );
@@ -542,14 +782,23 @@ const Trainer: FC = () => {
           {...fadeInUp}
         >
           <div className="flex justify-center">
-            <div className="relative">
+            <motion.div
+              className="relative cursor-default"
+              whileHover={{ scale: 1.03 }}
+              transition={{ duration: 0.25, ease: 'easeOut' }}
+            >
               <div className="absolute inset-0 rounded-full bg-gradient-to-tr from-gold via-electric to-gold blur-xl opacity-60" />
               <div className="relative flex h-40 w-40 items-center justify-center rounded-full border border-gold/70 bg-black/80 shadow-glow-gold">
-                <div className="flex h-32 w-32 items-center justify-center rounded-full bg-gradient-to-b from-slate-900 to-black text-4xl font-semibold text-gold">
-                  RM
+                <div className="h-32 w-32 overflow-hidden rounded-full border border-gold/40">
+                  <img
+                    src={trainerImage}
+                    alt="Rajvardhan Mane"
+                    className="h-full w-full object-cover object-[center_8%]"
+                    loading="lazy"
+                  />
                 </div>
               </div>
-            </div>
+            </motion.div>
           </div>
 
           <div className="space-y-3 text-sm">
@@ -570,12 +819,14 @@ const Trainer: FC = () => {
 
             <div className="flex flex-wrap gap-1.5 pt-1">
               {tags.map((tag) => (
-                <span
+                <motion.span
                   key={tag}
-                  className="rounded-full border border-white/15 bg-white/5 px-2.5 py-1 text-[11px] text-white/75"
+                  className="inline-block cursor-default rounded-full border border-white/15 bg-white/5 px-2.5 py-1 text-[11px] text-white/75"
+                  whileHover={{ scale: 1.05, y: -1 }}
+                  transition={{ duration: 0.2, ease: 'easeOut' }}
                 >
                   {tag}
-                </span>
+                </motion.span>
               ))}
             </div>
 
@@ -583,12 +834,14 @@ const Trainer: FC = () => {
               <p className="text-[11px] font-semibold text-gold">International Clients:</p>
               <div className="mt-1 flex flex-wrap gap-1.5 text-[11px] text-white/70">
                 {clients.map((client) => (
-                  <span
+                  <motion.span
                     key={client}
-                    className="rounded-full border border-gold/30 bg-gold/5 px-2.5 py-1"
+                    className="inline-block cursor-default rounded-full border border-gold/30 bg-gold/5 px-2.5 py-1"
+                    whileHover={{ scale: 1.05, y: -1 }}
+                    transition={{ duration: 0.2, ease: 'easeOut' }}
                   >
                     {client}
-                  </span>
+                  </motion.span>
                 ))}
               </div>
             </div>
@@ -600,6 +853,35 @@ const Trainer: FC = () => {
 };
 
 const Enroll: FC = () => {
+
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+  e.preventDefault();
+
+  const formData = new FormData(e.currentTarget);
+  const data = {
+    name: formData.get("name"),
+    email: formData.get("email"),
+    phone: formData.get("phone"),
+    course: formData.get("course"),
+    message: formData.get("message"),
+  };
+
+  try {
+    const res = await fetch("http://localhost:5000/enroll", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+
+    if (!res.ok) throw new Error("Server error");
+
+    alert("Form submitted successfully!");
+  } catch (err) {
+    console.error(err);
+    alert("Error submitting form");
+  }
+};
+
   return (
     <section
       id="enroll"
@@ -622,67 +904,69 @@ const Enroll: FC = () => {
             Join Now to Become a PRO CODER!
           </h2>
           <p className="mt-3 text-sm text-white/70">
-            Limited seats available — book your free demo class today and get a personalized
-            counseling session.
+            Limited seats available — book your free demo class today.
           </p>
         </motion.div>
 
         <motion.form
+          onSubmit={handleSubmit}
           className="mt-8 grid gap-6 rounded-2xl border border-white/10 bg-black/60 p-5 shadow-glow-blue md:p-7"
           {...fadeInUp}
         >
           <div className="grid gap-4 md:grid-cols-2">
+
             <FormField label="Full Name" id="name">
               <input
                 id="name"
                 name="name"
                 type="text"
+                required
                 placeholder="Enter your full name"
-                className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white outline-none ring-electric/40 placeholder:text-white/40 focus:border-electric focus:ring-2"
+                className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white outline-none focus:border-electric focus:ring-2"
               />
             </FormField>
+
             <FormField label="Email Address" id="email">
               <input
                 id="email"
                 name="email"
                 type="email"
+                required
                 placeholder="you@example.com"
-                className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white outline-none ring-electric/40 placeholder:text-white/40 focus:border-electric focus:ring-2"
+                className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white outline-none focus:border-electric focus:ring-2"
               />
             </FormField>
+
           </div>
 
           <div className="grid gap-4 md:grid-cols-2">
+
             <FormField label="Phone Number" id="phone">
               <input
                 id="phone"
                 name="phone"
                 type="tel"
+                required
                 placeholder="+91 XXXXX XXXXX"
-                className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white outline-none ring-electric/40 placeholder:text-white/40 focus:border-electric focus:ring-2"
+                className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white outline-none focus:border-electric focus:ring-2"
               />
             </FormField>
+
             <FormField label="Course Selection" id="course">
               <select
                 id="course"
                 name="course"
-                className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white outline-none ring-electric/40 focus:border-electric focus:ring-2"
+                required
                 defaultValue=""
+                className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white outline-none focus:border-electric focus:ring-2"
               >
-                <option value="" disabled className="bg-navy">
-                  Select a course
-                </option>
-                <option className="bg-navy" value="python">
-                  Python Programming (Job-Oriented)
-                </option>
-                <option className="bg-navy" value="dsa-cpp">
-                  DSA with C++ (Placement Focused)
-                </option>
-                <option className="bg-navy" value="full-stack">
-                  Full Stack Web Development (Industry Ready)
-                </option>
+                <option value="" disabled>Select a course</option>
+                <option value="python">Python Programming</option>
+                <option value="dsa-cpp">DSA with C++</option>
+                <option value="full-stack">Full Stack</option>
               </select>
             </FormField>
+
           </div>
 
           <FormField label="Message" id="message">
@@ -690,33 +974,37 @@ const Enroll: FC = () => {
               id="message"
               name="message"
               rows={3}
-              placeholder="Tell us about your background and goals..."
-              className="w-full resize-none rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white outline-none ring-electric/40 placeholder:text-white/40 focus:border-electric focus:ring-2"
+              placeholder="Tell us about your goals..."
+              className="w-full resize-none rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white outline-none focus:border-electric focus:ring-2"
             />
           </FormField>
 
           <div className="flex flex-wrap items-center gap-3 pt-1">
-            <button
+
+            <motion.button
               type="submit"
               className="btn-primary-gradient px-6 py-2.5 text-xs md:text-sm"
+              whileHover={{ scale: 1.03 }}
+              whileTap={{ scale: 0.98 }}
             >
               Register Now
-            </button>
-            <a
-              href="https://wa.me/919377498973"
+            </motion.button>
+
+            <motion.a
+              href="https://wa.me/919373498973"
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-2 rounded-full border border-[#25D366]/50 bg-[#25D366]/10 px-5 py-2.5 text-xs font-semibold text-[#25D366] hover:bg-[#25D366]/20"
+              className="inline-flex items-center gap-2 rounded-full border border-[#25D366]/50 bg-[#25D366]/10 px-5 py-2.5 text-xs font-semibold text-[#25D366]"
             >
-              <span>Chat on WhatsApp</span>
-            </a>
+              Chat on WhatsApp
+            </motion.a>
+
           </div>
         </motion.form>
       </div>
     </section>
   );
 };
-
 interface FormFieldProps {
   label: string;
   id: string;
@@ -744,54 +1032,64 @@ const ContactFooter: FC = () => {
             </p>
             <div className="mt-3 flex flex-wrap gap-4">
               <span>📞 +91 93774 98973</span>
-              <span>📧 info@algominttech.in</span>
-              <span>📍 Pune, India</span>
+              <span>📧 rajvardhanmane891@outlook.com</span>
+              <span>📍 India</span>
               <span>🌐 www.algominttech.in</span>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <a href="#home" className="hover:text-gold">
-              Home
-            </a>
-            <a href="#courses" className="hover:text-gold">
-              Courses
-            </a>
-            <a href="#why-us" className="hover:text-gold">
-              Why Us
-            </a>
-            <a href="#trainer" className="hover:text-gold">
-              Trainer
-            </a>
-            <a href="#enroll" className="hover:text-gold">
-              Contact
-            </a>
+            {[
+              { href: '#home', label: 'Home' },
+              { href: '#courses', label: 'Courses' },
+              { href: '#why-us', label: 'Why Us' },
+              { href: '#trainer', label: 'Trainer' },
+              { href: '#enroll', label: 'Contact' },
+            ].map((link) => (
+              <motion.a
+                key={link.href}
+                href={link.href}
+                className="hover-link hover:text-gold"
+                whileHover={{ y: -1 }}
+                transition={{ duration: 0.2, ease: 'easeOut' }}
+              >
+                {link.label}
+              </motion.a>
+            ))}
           </div>
         </div>
 
         <div className="mt-6 flex flex-col gap-4 border-t border-white/10 pt-4 md:flex-row md:items-center md:justify-between">
           <div className="flex items-center gap-3">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-electric/20 text-xs font-semibold text-electric">
+            <motion.div
+              className="flex h-8 w-8 cursor-default items-center justify-center rounded-lg bg-electric/20 text-xs font-semibold text-electric"
+              whileHover={{ scale: 1.05 }}
+              transition={{ duration: 0.2, ease: 'easeOut' }}
+            >
               AS
-            </div>
+            </motion.div>
             <p className="text-[11px] text-white/60">
               © 2025 Algomint Technologies. All rights reserved.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <a href="#" className="hover:text-gold">
-              Instagram
-            </a>
-            <a href="#" className="hover:text-gold">
-              LinkedIn
-            </a>
-            <a href="#" className="hover:text-gold">
-              YouTube
-            </a>
-            <a href="https://wa.me/919377498973" className="hover:text-gold">
-              WhatsApp
-            </a>
+            {[
+              { href: '#', label: 'Instagram' },
+              { href: '#', label: 'LinkedIn' },
+              { href: '#', label: 'YouTube' },
+              { href: 'https://wa.me/919373498973', label: 'WhatsApp' },
+            ].map((link) => (
+              <motion.a
+                key={link.label}
+                href={link.href}
+                className="hover-link hover:text-gold"
+                whileHover={{ y: -1 }}
+                transition={{ duration: 0.2, ease: 'easeOut' }}
+              >
+                {link.label}
+              </motion.a>
+            ))}
           </div>
         </div>
       </div>
