@@ -437,6 +437,16 @@ const CourseCard: FC<CourseCardProps> = ({
         >
           View Details
         </motion.button>
+        <motion.button
+          type="button"
+          className="rounded-full border border-gold/40 bg-gold/10 px-4 py-2 text-[11px] font-semibold text-gold transition-colors duration-200 hover:bg-gold/20"
+          onClick={(e) => { e.stopPropagation(); }}
+          whileHover={{ scale: 1.03 }}
+          whileTap={{ scale: 0.98 }}
+          transition={{ duration: 0.2, ease: 'easeOut' }}
+        >
+          View Brochure
+        </motion.button>
       </div>
     </motion.article>
   );
@@ -958,7 +968,7 @@ const Enroll: FC = () => {
                 name="course"
                 required
                 defaultValue=""
-                className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white outline-none focus:border-electric focus:ring-2"
+                className="w-full rounded-lg border border-white/10 bg-[#0a0f1a] px-3 py-2 text-sm text-white outline-none focus:border-electric focus:ring-2 [&>option]:bg-[#0a0f1a] [&>option]:text-white"
               >
                 <option value="" disabled>Select a course</option>
                 <option value="python">Python Programming</option>
