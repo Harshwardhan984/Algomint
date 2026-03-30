@@ -283,6 +283,8 @@ const Courses: FC = () => {
             badge="Most Popular"
             duration="3 Months · Live Daily Sessions"
             description="From beginner to job-ready Python developer with real-world projects and career preparation."
+            // harsh : 30/03/2026 adding brochur pdfs to view button
+            brochure="/brochures/python_programming_program.pdf" 
             highlights={[
               'Month 1 — Python Foundations',
               'Month 2 — Intermediate Python',
@@ -296,6 +298,8 @@ const Courses: FC = () => {
               badge: 'Most Popular',
               duration: '3 Months · Live Daily Sessions',
               description: 'From beginner to job-ready Python developer with real-world projects and career preparation.',
+              // harsh : 30/03/2026 adding brochur pdfs to view button
+              brochure:"/brochures/python_programming_program.pdf",
               highlights: [
                 'Month 1 — Python Foundations',
                 'Month 2 — Intermediate Python',
@@ -311,6 +315,8 @@ const Courses: FC = () => {
             badge="Placement Ready"
             duration="3 Months · Live Daily Sessions"
             description="Master Data Structures and Algorithms with C++ — from zero to placement ready in 90 days."
+            // harsh : 30/03/2026 adding brochur pdfs to view button
+            brochure="/brochures/DSA_with_CPP_Professional_Presentation.pdf"
             highlights={[
               'Month 1 — C++ Foundations',
               'Month 2 — Advanced DSA',
@@ -324,6 +330,8 @@ const Courses: FC = () => {
               badge: 'Placement Ready',
               duration: '3 Months · Live Daily Sessions',
               description: 'Master Data Structures and Algorithms with C++ — from zero to placement ready in 90 days.',
+              // harsh : 30/03/2026 adding brochur pdfs to view button
+              brochure: "/brochures/DSA_with_CPP_Professional_Presentation.pdf",
               highlights: [
                 'Month 1 — C++ Foundations',
                 'Month 2 — Advanced DSA',
@@ -339,6 +347,8 @@ const Courses: FC = () => {
             badge="Industry Ready"
             duration="3 Months · Live Daily Sessions"
             description="Frontend to backend mastery — build and deploy complete web applications from scratch."
+            // harsh : 30/03/2026 adding brochur pdfs to view button
+            brochure="/brochures/full_stack_web_development_program_renew.pdf"
             highlights={[
               'Month 1 — Frontend: HTML5, CSS3, Flexbox/Grid, JavaScript, DOM, responsive design, Git & GitHub, mini projects',
               'Month 2 — Backend: Node.js, Express.js, REST APIs, JWT auth, MongoDB/SQL, CRUD, middleware',
@@ -379,6 +389,8 @@ interface CourseCardProps {
   extra?: string;
   techStack?: string;
   outcomes: string;
+  // harsh : 30/03/2026 adding brochur pdfs to view button
+  brochure?: string;
   onOpen?: () => void;
 }
 
@@ -389,6 +401,8 @@ const CourseCard: FC<CourseCardProps> = ({
   duration,
   description,
   outcomes,
+  // harsh : 30/03/2026 adding brochur pdfs to view button
+  brochure,
   onOpen,
 }) => {
   return (
@@ -437,21 +451,24 @@ const CourseCard: FC<CourseCardProps> = ({
         >
           View Details
         </motion.button>
-        <motion.button
-          type="button"
-          className="rounded-full border border-gold/40 bg-gold/10 px-4 py-2 text-[11px] font-semibold text-gold transition-colors duration-200 hover:bg-gold/20"
-          onClick={(e) => { e.stopPropagation(); }}
-          whileHover={{ scale: 1.03 }}
-          whileTap={{ scale: 0.98 }}
-          transition={{ duration: 0.2, ease: 'easeOut' }}
-        >
-          View Brochure
-        </motion.button>
+        {brochure && (
+  <motion.a
+    href={brochure}
+    target="_blank"
+    rel="noopener noreferrer"
+    className="rounded-full border border-gold/40 bg-gold/10 px-4 py-2 text-[11px] font-semibold text-gold transition-colors duration-200 hover:bg-gold/20 inline-block"
+    onClick={(e) => e.stopPropagation()}
+    whileHover={{ scale: 1.03 }}
+    whileTap={{ scale: 0.98 }}
+  >
+    View Brochure
+  </motion.a>
+)}
       </div>
     </motion.article>
   );
 };
-
+// harsh : 30/03/2026 adding brochur pdfs to view button
 interface CourseDetailsModalProps {
   course: CourseCardProps | null;
   onClose: () => void;
