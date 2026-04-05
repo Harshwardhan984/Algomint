@@ -927,6 +927,7 @@ const Enroll: FC = () => {
   e.preventDefault();
 
   const formData = new FormData(e.currentTarget);
+  //harsh : 5/4/2026 abilitySupport and has an acknowledgment flow
   const data = {
     name: formData.get("name"),
     email: formData.get("email"),
@@ -934,6 +935,7 @@ const Enroll: FC = () => {
     course: formData.get("course"),
     message: formData.get("message"),
     abilitySupport: isAbilitySupport,
+    acknowledged: isAcknowledged, 
   };
 
   if (isAbilitySupport && !isAcknowledged) {

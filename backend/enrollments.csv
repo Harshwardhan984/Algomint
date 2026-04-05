@@ -1,4 +1,9 @@
-Date,Time,Name,Email,Phone,Course,Message
-28-03-2026,8:03:44 PM,Harshwardhan Mangesh Mane,harshwardhanmane9840@gmail.com,9.1808E+11,dsa-cpp,bye
-28-03-2026,7:33:19 PM,Harshwardhan Mangesh,harshwardhanmane9840@gmail.com,9.18E+11,dsa-cpp,harsh
-28-03-2026,7:50:17 PM,Harshwardhan Mangesh Mane,harshwardhanmane9840@gmail.com,9.18E+11,dsa-cpp,bye
+Date,Time,Name,Email,Phone,Course,Message,Terms & Conditions,acknowledge
+"5/4/2026","3:45:30 pm","Harshwardhan Mangesh Mane","harshwardhanmane9840@gmail.com","+918080209842","full-stack","not ability no","",""
+"5/4/2026","3:44:34 pm","Harshwardhan Mangesh Mane","harshwardhanmane9840@gmail.com","+918080209842","full-stack","not ability","","true"
+"5/4/2026","3:44:15 pm","Harshwardhan Mangesh Mane","harshwardhanmane9840@gmail.com","+918080209842","full-stack","fe","true","true"
+05-04-2026,3:27:44 PM,shubham,shubham@gmail.com,0,dsa-cpp,hello,TRUE,TRUE
+04-04-2026,10:20:19 PM,shubham,shubham@gmail.com,0,dsa-cpp,aefae,,
+28-03-2026,8:03:44 PM,Harshwardhan Mangesh Mane,harshwardhanmane9840@gmail.com,9.18E+11,dsa-cpp,bye,,
+28-03-2026,7:33:19 PM,Harshwardhan Mangesh,harshwardhanmane9840@gmail.com,9.18E+11,dsa-cpp,harsh,,
+28-03-2026,7:50:17 PM,Harshwardhan Mangesh Mane,harshwardhanmane9840@gmail.com,9.18E+11,dsa-cpp,bye,,

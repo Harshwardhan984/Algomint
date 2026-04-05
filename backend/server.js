@@ -11,19 +11,28 @@ app.use(express.json());
 const FILE = path.join(__dirname, 'enrollments.csv');
 
 
-// ✅ MongoDB Connection (FIXED)
+// ✅ MongoDB Connection
 mongoose.connect('mongodb://127.0.0.1:27017/enrollmentsDB')
   .then(() => console.log('MongoDB Connected'))
   .catch(err => console.error(err));
 
 
-// ✅ Schema (with proper timestamp)
+// ✅ Schema (UPDATED)
 const enrollmentSchema = new mongoose.Schema({
   name: String,
   email: String,
   phone: String,
   course: String,
   message: String,
+  abilitySupport: {
+    type: Boolean,
+    default: false
+  },
+  //harsh : 5/4/2026 abilitySupport and has an acknowledgment flow
+  acknowledged: {
+    type: Boolean,
+    default: false
+  },
   createdAt: {
     type: Date,
     default: Date.now
@@ -33,11 +42,11 @@ const enrollmentSchema = new mongoose.Schema({
 const Enrollment = mongoose.model('Enrollment', enrollmentSchema);
 
 
-// ✅ Create CSV with correct headers
+// ✅ Create CSV with new headers
 if (!fs.existsSync(FILE)) {
   fs.writeFileSync(
     FILE,
-    'Date,Time,Name,Email,Phone,Course,Message\n',
+    'Date,Time,Name,Email,Phone,Course,Message,AbilitySupport,Acknowledged\n',
     'utf8'
   );
 }
@@ -47,17 +56,25 @@ if (!fs.existsSync(FILE)) {
 const safe = (str) => `"${String(str || '').replace(/"/g, '""')}"`;
 
 
-// ✅ POST: Save data (MongoDB + CSV latest first)
+// ✅ POST: Save data
 app.post('/enroll', async (req, res) => {
-  const { name, email, phone, course, message } = req.body;
+  const { name, email, phone, course, message, abilitySupport, acknowledged } = req.body;
 
+  // ✅ Basic validation
   if (!name || !email || !phone || !course) {
     return res.status(400).json({ error: 'Please provide all required fields' });
   }
 
+  // ✅ Ability Support validation (IMPORTANT)
+  //harsh : 5/4/2026 abilitySupport and has an acknowledgment flow
+  if (abilitySupport && !acknowledged) {
+    return res.status(400).json({
+      error: 'You must acknowledge Ability Support Program terms'
+    });
+  }
+
   try {
     const now = new Date();
-
     const date = now.toLocaleDateString();
     const time = now.toLocaleTimeString();
 
@@ -67,15 +84,17 @@ app.post('/enroll', async (req, res) => {
       email,
       phone,
       course,
-      message
+      message,
+      abilitySupport,
+      acknowledged
     });
-
+    //harsh : 5/4/2026 abilitySupport and has an acknowledgment flow
     await newEnrollment.save();
 
-    // ✅ Prepare CSV row
-    const newRow = `${safe(date)},${safe(time)},${safe(name)},${safe(email)},${safe(phone)},${safe(course)},${safe(message)}\n`;
+    // ✅ CSV row
+    const newRow = `${safe(date)},${safe(time)},${safe(name)},${safe(email)},${safe(phone)},${safe(course)},${safe(message)},${safe(abilitySupport)},${safe(acknowledged)}\n`;
 
-    // ✅ Read existing CSV → prepend new row
+    // ✅ Prepend to CSV
     fs.readFile(FILE, 'utf8', (err, data) => {
       if (err) return res.status(500).send('Error reading CSV');
 
@@ -88,7 +107,7 @@ app.post('/enroll', async (req, res) => {
       fs.writeFile(FILE, updatedData, (err) => {
         if (err) return res.status(500).send('Error writing CSV');
 
-        res.json({ message: 'Saved successfully (MongoDB + CSV latest first)' });
+        res.json({ message: 'Saved successfully (MongoDB + CSV)' });
       });
     });
 
@@ -116,10 +135,9 @@ app.get('/enrollments.csv', (req, res) => {
 });
 
 
-// ✅ Simple Admin UI
+// ✅ Admin UI
 app.get('/', (req, res) => {
   res.send(`
-    <!DOCTYPE html>
     <html>
     <head>
       <title>Enrollment Admin</title>
@@ -148,7 +166,7 @@ app.get('/', (req, res) => {
       <h1>Enrollment Admin Panel</h1>
       <a href="/enrollments.csv" download>Download CSV</a>
       <a href="/enrollments.csv" target="_blank">Open CSV</a>
-      <a href="/enrollments" target="_blank">View JSON (Latest First)</a>
+      <a href="/enrollments" target="_blank">View JSON</a>
     </body>
     </html>
   `);
