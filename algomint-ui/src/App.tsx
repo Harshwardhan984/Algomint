@@ -19,6 +19,10 @@ const fadeInUp = {
   transition: { duration: 0.7, ease: [0.25, 0.1, 0.25, 1] as [number, number, number, number] },
 };
 
+// ----------------------------------------------------------------------
+// MAIN APP COMPONENT
+// Acts as the root layout container. Groups all sections in order.
+// ----------------------------------------------------------------------
 const App: FC = () => {
   return (
     <div className="min-h-screen bg-gradient-to-b from-[#020617] via-navy to-black text-white">
@@ -36,6 +40,11 @@ const App: FC = () => {
   );
 };
 
+// ----------------------------------------------------------------------
+// NAVBAR COMPONENT
+// Top navigation bar with logo, page links, and "Book Free Demo" button.
+// Sticky positioned to stay at the top during scroll.
+// ----------------------------------------------------------------------
 const Navbar: FC = () => {
   return (
     <header className="sticky top-0 z-40 border-b border-white/5 bg-navy/90 backdrop-blur-xl">
@@ -93,6 +102,11 @@ const Navbar: FC = () => {
   );
 };
 
+// ----------------------------------------------------------------------
+// HERO SECTION
+// The landing/top section ("Become a Coding Expert!") with primary CTAs,
+// background gradients, and summary statistics badges.
+// ----------------------------------------------------------------------
 const Hero: FC = () => {
   return (
     <section
@@ -251,6 +265,11 @@ const StatBadge: FC<StatBadgeProps> = ({ label, value }) => (
   </motion.div>
 );
 
+// ----------------------------------------------------------------------
+// COURSES SECTION
+// Displays the 3 main programs (Python, DSA, Full Stack) offered.
+// Manages the state for the CourseDetailsModal popup.
+// ----------------------------------------------------------------------
 const Courses: FC = () => {
   const [selectedCourse, setSelectedCourse] = useState<CourseCardProps | null>(null);
 
@@ -590,6 +609,11 @@ const CourseDetailsModal: FC<CourseDetailsModalProps> = ({ course, onClose }) =>
   );
 };
 
+// ----------------------------------------------------------------------
+// WHY CHOOSE US SECTION
+// A grid of features/benefits (Expert-Led, Placement, etc.) showcasing 
+// the value of Algomint's programs.
+// ----------------------------------------------------------------------
 const WhyUs: FC = () => {
   const items = [
     {
@@ -679,6 +703,11 @@ const WhyUs: FC = () => {
   );
 };
 
+// ----------------------------------------------------------------------
+// DAILY FORMAT SECTION
+// "What Your Day Looks Like" - displays a timeline/caterpillar animation
+// of the daily learning routine and structure.
+// ----------------------------------------------------------------------
 const DailyFormat: FC = () => {
   const steps = [
     { title: 'Live Session (1–1.5 hrs)', text: 'Concept explanation + live coding walkthrough.' },
@@ -777,6 +806,11 @@ const DailyFormat: FC = () => {
   );
 };
 
+// ----------------------------------------------------------------------
+// TRAINER PROFILE SECTION
+// Details about the instructor (Rajvardhan Mane), including skills, 
+// past companies, and international clients.
+// ----------------------------------------------------------------------
 const Trainer: FC = () => {
   const tags = [
     'Oracle CPQ',
@@ -879,7 +913,15 @@ const Trainer: FC = () => {
   );
 };
 // this secton have been changed by backend team
+// ----------------------------------------------------------------------
+// ENROLL / CONTACT FORM SECTION
+// Form at the bottom for users to register or request a call back.
+// Sends data to the backend API.
+// ----------------------------------------------------------------------
 const Enroll: FC = () => {
+  // State for the Ability Support Program (Inclusive Education Discount)
+  const [isAbilitySupport, setIsAbilitySupport] = useState(false);
+  const [isAcknowledged, setIsAcknowledged] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
   e.preventDefault();
@@ -891,7 +933,13 @@ const Enroll: FC = () => {
     phone: formData.get("phone"),
     course: formData.get("course"),
     message: formData.get("message"),
+    abilitySupport: isAbilitySupport,
   };
+
+  if (isAbilitySupport && !isAcknowledged) {
+    alert("Please acknowledge the Ability Support Program terms before submitting.");
+    return;
+  }
 
   try {
     const res = await fetch("http://localhost:5000/enroll", {
@@ -1006,6 +1054,47 @@ const Enroll: FC = () => {
             />
           </FormField>
 
+          {/* --- Ability Support Program (Inclusive Education) UI --- */}
+          <div className="space-y-4">
+            <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-electric/20 bg-electric/5 p-4 transition-colors hover:bg-electric/10">
+              <input
+                type="checkbox"
+                checked={isAbilitySupport}
+                onChange={(e) => setIsAbilitySupport(e.target.checked)}
+                className="mt-1 h-4 w-4 shrink-0 rounded border-white/20 bg-black/50 text-electric focus:ring-electric focus:ring-offset-black"
+              />
+              <div className="text-sm">
+                <p className="font-semibold text-white">Apply for Ability Support Program</p>
+                <p className="mt-1 text-xs text-white/60">Requires valid disability certificate and UDID card. Supports inclusive education by providing financial assistance.</p>
+              </div>
+            </label>
+
+            {isAbilitySupport && (
+              <motion.div 
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                className="space-y-3 rounded-xl border border-gold/20 bg-gold/5 p-4"
+              >
+                <p className="text-xs font-bold uppercase tracking-wider text-gold">Program Terms & Conditions</p>
+                <p className="leading-relaxed text-xs text-white/80">
+                  Under the Ability Support Program, no upfront discount is applied. You must pay 100% of the course fee during enrollment. Upon successful completion of the program, a 50% post-completion refund will be processed to support your learning journey. Dropping out or failing to complete the program voids this refund.
+                </p>
+                <label className="mt-3 flex cursor-pointer items-start gap-3 border-t border-gold/10 pt-3">
+                  <input
+                    type="checkbox"
+                    checked={isAcknowledged}
+                    onChange={(e) => setIsAcknowledged(e.target.checked)}
+                    required={isAbilitySupport}
+                    className="mt-0.5 h-4 w-4 shrink-0 rounded border-white/20 bg-black/50 text-gold focus:ring-gold focus:ring-offset-black"
+                  />
+                  <span className="text-[11px] font-medium uppercase tracking-wide text-white/90">
+                    I acknowledge and agree to the 100% upfront payment and 50% post-completion refund model.
+                  </span>
+                </label>
+              </motion.div>
+            )}
+          </div>
+
           <div className="flex flex-wrap items-center gap-3 pt-1">
 
             <motion.button
@@ -1045,6 +1134,11 @@ const FormField: FC<FormFieldProps> = ({ label, id, children }) => (
   </label>
 );
 
+// ----------------------------------------------------------------------
+// FOOTER SECTION
+// Bottom-most component containing contact details, social links, and 
+// copyright information.
+// ----------------------------------------------------------------------
 const ContactFooter: FC = () => {
   return (
     <footer
