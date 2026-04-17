@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import './index.css';
 import logoImage from '../logo.png';
 import trainerImage from '../picture.png';
+import AuthPage from "./AuthPage";
 
 const navLinks = [
   { href: '#home', label: 'Home' },
@@ -23,7 +24,23 @@ const fadeInUp = {
 // MAIN APP COMPONENT
 // Acts as the root layout container. Groups all sections in order.
 // ----------------------------------------------------------------------
+// harsh : 10/4/26 login page
 const App: FC = () => {
+  const [isLoggedIn, setIsLoggedIn] = useState(
+    !!localStorage.getItem("token")
+  );
+
+  return (
+    <>
+      {isLoggedIn ? (
+        <MainApp />
+      ) : (
+        <AuthPage setIsLoggedIn={setIsLoggedIn} />
+      )}
+    </>
+  );
+};
+const MainApp: FC = () => {
   return (
     <div className="min-h-screen bg-gradient-to-b from-[#020617] via-navy to-black text-white">
       <Navbar />
@@ -96,6 +113,14 @@ const Navbar: FC = () => {
           >
             Book Free Demo
           </motion.a>
+          <button
+  onClick={() => {
+    localStorage.removeItem("token");
+    window.location.reload();
+  }}
+>
+  Logout
+</button>
         </nav>
       </div>
     </header>
