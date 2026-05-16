@@ -1,3 +1,18 @@
+/**
+ * server.cjs — Algomint Technologies backend (Express + MongoDB).
+ *
+ * Endpoints:
+ *   POST /signup            — create a new user account (bcrypt password)
+ *   POST /login             — authenticate and return a JWT token + email
+ *   POST /enroll            — (legacy) save enrollment (requires auth token)
+ *   POST /payment-confirm   — save enrollment + base64 payment screenshot
+ *   GET  /enrollments       — list all enrollments (newest first)
+ *   GET  /enrollments.csv   — download the CSV backup of enrollments
+ *
+ * All protected routes expect the JWT in the Authorization header (not Bearer).
+ * Enrollments are written to both MongoDB and enrollments.csv for redundancy.
+ */
+
 const express = require('express');
 const fs = require('fs');
 const cors = require('cors');
@@ -8,9 +23,10 @@ const jwt = require('jsonwebtoken');
 
 const app = express();
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '10mb' })); // allow base64 screenshot payloads up to ~7.5 MB decoded
 
 const FILE = path.join(__dirname, 'enrollments.csv');
+// TODO: move JWT_SECRET to an environment variable before production deployment
 const JWT_SECRET = "your_secret_key";
 
 // ======================
@@ -96,6 +112,9 @@ const enrollmentSchema = new mongoose.Schema({
   message: String,
   abilitySupport: Boolean,
   acknowledged: Boolean,
+  amount: Number,
+  paymentScreenshot: String,
+  paymentStatus: { type: String, default: 'pending' },
   createdAt: { type: Date, default: Date.now }
 });
 const Enrollment = mongoose.model('Enrollment', enrollmentSchema);
@@ -106,7 +125,7 @@ const Enrollment = mongoose.model('Enrollment', enrollmentSchema);
 if (!fs.existsSync(FILE)) {
   fs.writeFileSync(
     FILE,
-    'Date,Time,Name,Email,Phone,Course,Message,AbilitySupport,Acknowledged\n'
+    'Date,Time,Name,Email,Phone,Course,Message,AbilitySupport,Acknowledged,Amount,PaymentStatus\n'
   );
 }
 
@@ -155,6 +174,45 @@ app.post('/enroll', authMiddleware, async (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).send('Error saving data');
+  }
+});
+
+// ======================
+// ✅ PAYMENT CONFIRM
+// ======================
+app.post('/payment-confirm', authMiddleware, async (req, res) => {
+  const { name, email, phone, course, message, abilitySupport, acknowledged, amount, paymentScreenshot } = req.body;
+
+  if (!name || !email || !phone || !course || !Array.isArray(course) || course.length === 0) {
+    return res.status(400).json({ error: 'Missing required fields' });
+  }
+
+  if (!paymentScreenshot) {
+    return res.status(400).json({ error: 'Payment screenshot is required' });
+  }
+
+  if (!amount || typeof amount !== 'number') {
+    return res.status(400).json({ error: 'Invalid payment amount' });
+  }
+
+  try {
+    const now = new Date();
+
+    await new Enrollment({
+      name, email, phone, course, message,
+      abilitySupport, acknowledged,
+      amount, paymentScreenshot,
+      paymentStatus: 'pending'
+    }).save();
+
+    const courseStr = Array.isArray(course) ? course.join(', ') : course;
+    const newRow = `${safe(now.toLocaleDateString())},${safe(now.toLocaleTimeString())},${safe(name)},${safe(email)},${safe(phone)},${safe(courseStr)},${safe(message)},${safe(abilitySupport)},${safe(acknowledged)},${safe(amount)},pending\n`;
+    fs.appendFileSync(FILE, newRow);
+
+    res.json({ message: 'Payment confirmation received' });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Error saving payment confirmation' });
   }
 });
 

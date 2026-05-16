@@ -1,9 +1,19 @@
+/**
+ * AuthPage.tsx — Sign In / Create Account modal overlay.
+ *
+ * Renders as a fixed backdrop over the current page (not a separate route).
+ * Clicking the backdrop or the ✕ button calls onClose to dismiss.
+ * On successful login the token is stored in localStorage and setIsLoggedIn(true)
+ * is called, which closes the modal via the handleLogin callback in App.tsx.
+ */
+
 import { useState, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import logoImage from "../logo.png";
 
 interface AuthPageProps {
   setIsLoggedIn: (value: boolean) => void;
+  onClose: () => void;
 }
 
 interface InputFieldProps {
@@ -15,6 +25,8 @@ interface InputFieldProps {
   required?: boolean;
 }
 
+// ─── InputField ───────────────────────────────────────────────────────────────
+// Controlled input with a left-side icon that changes colour on focus.
 const InputField = ({ id, name, type, placeholder, icon, required }: InputFieldProps) => {
   const [focused, setFocused] = useState(false);
 
@@ -43,7 +55,12 @@ const InputField = ({ id, name, type, placeholder, icon, required }: InputFieldP
   );
 };
 
-const AuthPage = ({ setIsLoggedIn }: AuthPageProps) => {
+// ─── AuthPage ─────────────────────────────────────────────────────────────────
+// Modal with a tab switcher between Sign In and Create Account.
+// After login: token is saved to localStorage, then setIsLoggedIn(true) is
+// called (which closes the modal via the App-level handleLogin callback).
+// After signup: switches to the Sign In tab so the user can log in immediately.
+const AuthPage = ({ setIsLoggedIn, onClose }: AuthPageProps) => {
   const [isLogin, setIsLogin] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -115,14 +132,30 @@ const AuthPage = ({ setIsLoggedIn }: AuthPageProps) => {
   const switchMode = () => { setIsLogin(!isLogin); setError(null); setSuccess(null); };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gray-900 px-4 py-12">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4 py-12"
+      onClick={onClose}
+    >
       <motion.div
         className="w-full max-w-md"
-        initial={{ opacity: 0, y: 24 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4, ease: [0.25, 0.1, 0.25, 1] }}
+        initial={{ opacity: 0, y: 24, scale: 0.97 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ duration: 0.3, ease: [0.25, 0.1, 0.25, 1] }}
+        onClick={(e) => e.stopPropagation()}
       >
-        <div className="rounded-xl border border-gray-700 bg-gray-800 p-8 md:p-10">
+        <div className="relative rounded-xl border border-gray-700 bg-gray-800 p-8 md:p-10">
+          {/* Close button */}
+          <button
+            type="button"
+            onClick={onClose}
+            className="absolute right-4 top-4 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-700 hover:text-white"
+            aria-label="Close"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
+          </button>
+
           {/* Logo */}
           <div className="mb-8 flex flex-col items-center gap-3">
             <img
@@ -254,10 +287,6 @@ const AuthPage = ({ setIsLoggedIn }: AuthPageProps) => {
             Book a Free Demo Class
           </a>
         </div>
-
-        <p className="mt-5 text-center text-xs text-gray-600">
-          By signing in, you agree to our Terms of Service and Privacy Policy.
-        </p>
       </motion.div>
     </div>
   );
