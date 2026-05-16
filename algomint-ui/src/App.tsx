@@ -1,4 +1,4 @@
-import { useState, type FC } from 'react';
+import { useState, useRef, type FC } from 'react';
 import { motion } from 'framer-motion';
 import './index.css';
 import logoImage from '../logo.png';
@@ -594,38 +594,102 @@ const Trainer: FC = () => {
 const Enroll: FC = () => {
   const [isAbilitySupport, setIsAbilitySupport] = useState(false);
   const [isAcknowledged, setIsAcknowledged] = useState(false);
+  const [selectedCourses, setSelectedCourses] = useState<string[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [formStatus, setFormStatus] = useState<{ type: 'error' | 'success'; message: string } | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const formRef = useRef<HTMLFormElement>(null);
+
+  const courseOptions = [
+    { value: 'python', label: 'Python Programming' },
+    { value: 'dsa-cpp', label: 'DSA with C++' },
+    { value: 'full-stack', label: 'Full Stack Web Development' },
+  ];
+
+  const toggleCourse = (value: string) =>
+    setSelectedCourses(prev =>
+      prev.includes(value) ? prev.filter(c => c !== value) : [...prev, value]
+    );
+
+  const validateEmail = (v: string) => {
+    if (!v) return 'Email is required.';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return 'Enter a valid email address.';
+    return '';
+  };
+
+  const validatePhone = (v: string) => {
+    if (!v) return 'Phone number is required.';
+    if (!/^(\+91[\-\s]?)?[6-9]\d{9}$/.test(v.replace(/\s/g, '')))
+      return 'Enter a valid 10-digit Indian mobile number.';
+    return '';
+  };
+
+  const clearFieldError = (field: string) =>
+    setFieldErrors(prev => ({ ...prev, [field]: '' }));
 
   const handleSubmit = async (e: { currentTarget: HTMLFormElement; preventDefault(): void }) => {
     e.preventDefault();
+    setFormStatus(null);
 
-    const formData = new FormData(e.currentTarget);
-    const data = {
-      name: formData.get("name"),
-      email: formData.get("email"),
-      phone: formData.get("phone"),
-      course: formData.get("course"),
-      message: formData.get("message"),
-      abilitySupport: isAbilitySupport,
-      acknowledged: isAcknowledged,
-    };
+    const fd = new FormData(e.currentTarget);
+    const email = (fd.get('email') as string) ?? '';
+    const phone = (fd.get('phone') as string) ?? '';
 
-    if (isAbilitySupport && !isAcknowledged) {
-      alert("Please acknowledge the Ability Support Program terms before submitting.");
+    const emailErr = validateEmail(email);
+    const phoneErr = validatePhone(phone);
+
+    if (emailErr || phoneErr) {
+      setFieldErrors({ email: emailErr, phone: phoneErr });
       return;
     }
 
+    if (selectedCourses.length === 0) {
+      setFormStatus({ type: 'error', message: 'Please select at least one course.' });
+      return;
+    }
+
+    if (isAbilitySupport && !isAcknowledged) {
+      setFormStatus({ type: 'error', message: 'Please acknowledge the Ability Support Program terms before submitting.' });
+      return;
+    }
+
+    setLoading(true);
     try {
-      const res = await fetch("http://localhost:5000/enroll", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
+      const res = await fetch('http://localhost:5000/enroll', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: localStorage.getItem('token') ?? '',
+        },
+        body: JSON.stringify({
+          name: fd.get('name'),
+          email,
+          phone,
+          course: selectedCourses,
+          message: fd.get('message'),
+          abilitySupport: isAbilitySupport,
+          acknowledged: isAcknowledged,
+        }),
       });
 
-      if (!res.ok) throw new Error("Server error");
-      alert("Form submitted successfully!");
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body.error || 'Something went wrong. Please try again.');
+      }
+
+      setFormStatus({ type: 'success', message: 'Registration submitted. We will be in touch shortly.' });
+      formRef.current?.reset();
+      setIsAbilitySupport(false);
+      setIsAcknowledged(false);
+      setSelectedCourses([]);
+      setFieldErrors({});
     } catch (err) {
-      console.error(err);
-      alert("Error submitting form");
+      setFormStatus({
+        type: 'error',
+        message: err instanceof Error ? err.message : 'Could not submit the form. Please try again.',
+      });
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -640,7 +704,7 @@ const Enroll: FC = () => {
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="card space-y-5 p-5 md:p-7">
+        <form ref={formRef} onSubmit={handleSubmit} noValidate className="card space-y-5 p-5 md:p-7">
           <div className="grid gap-4 md:grid-cols-2">
             <FormField label="Full Name" id="name">
               <input
@@ -652,43 +716,53 @@ const Enroll: FC = () => {
                 className="form-input"
               />
             </FormField>
-            <FormField label="Email Address" id="email">
+            <FormField label="Email Address" id="email" error={fieldErrors.email}>
               <input
                 id="email"
                 name="email"
                 type="email"
-                required
                 placeholder="you@example.com"
-                className="form-input"
+                className={`form-input ${fieldErrors.email ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : ''}`}
+                onBlur={(e) => setFieldErrors(prev => ({ ...prev, email: validateEmail(e.target.value) }))}
+                onChange={() => fieldErrors.email && clearFieldError('email')}
               />
             </FormField>
           </div>
 
-          <div className="grid gap-4 md:grid-cols-2">
-            <FormField label="Phone Number" id="phone">
-              <input
-                id="phone"
-                name="phone"
-                type="tel"
-                required
-                placeholder="+91 XXXXX XXXXX"
-                className="form-input"
-              />
-            </FormField>
-            <FormField label="Course" id="course">
-              <select
-                id="course"
-                name="course"
-                required
-                defaultValue=""
-                className="form-input"
-              >
-                <option value="" disabled>Select a course</option>
-                <option value="python">Python Programming</option>
-                <option value="dsa-cpp">DSA with C++</option>
-                <option value="full-stack">Full Stack Web Development</option>
-              </select>
-            </FormField>
+          <FormField label="Phone Number" id="phone" error={fieldErrors.phone}>
+            <input
+              id="phone"
+              name="phone"
+              type="tel"
+              placeholder="+91 XXXXX XXXXX"
+              className={`form-input ${fieldErrors.phone ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : ''}`}
+              onBlur={(e) => setFieldErrors(prev => ({ ...prev, phone: validatePhone(e.target.value) }))}
+              onChange={() => fieldErrors.phone && clearFieldError('phone')}
+            />
+          </FormField>
+
+          <div>
+            <p className="mb-2 text-xs font-medium text-gray-300">Course</p>
+            <div className="grid gap-2 sm:grid-cols-3">
+              {courseOptions.map((course) => (
+                <label
+                  key={course.value}
+                  className={`flex cursor-pointer items-center gap-3 rounded-lg border p-3 transition-colors ${
+                    selectedCourses.includes(course.value)
+                      ? 'border-green-500 bg-green-500/10'
+                      : 'border-gray-700 hover:border-gray-600'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={selectedCourses.includes(course.value)}
+                    onChange={() => toggleCourse(course.value)}
+                    className="h-4 w-4 shrink-0 rounded border-gray-600 bg-gray-800 text-green-500 focus:ring-green-500 focus:ring-offset-gray-900"
+                  />
+                  <span className="text-sm font-medium text-white">{course.label}</span>
+                </label>
+              ))}
+            </div>
           </div>
 
           <FormField label="Message" id="message">
@@ -723,7 +797,11 @@ const Enroll: FC = () => {
                 animate={{ opacity: 1, height: 'auto' }}
                 className="overflow-hidden"
               >
-                <div className="space-y-3 rounded-lg border border-gray-700 bg-gray-900 p-4">
+                <div className={`space-y-3 rounded-lg border bg-gray-900 p-4 transition-colors ${
+                  isAbilitySupport && !isAcknowledged && formStatus?.type === 'error'
+                    ? 'border-red-500'
+                    : 'border-gray-700'
+                }`}>
                   <p className="text-xs font-semibold uppercase tracking-widest text-accent">Program Terms</p>
                   <p className="text-xs leading-relaxed text-gray-400">
                     No upfront discount is applied. You pay 100% of the course fee at enrollment.
@@ -734,22 +812,42 @@ const Enroll: FC = () => {
                     <input
                       type="checkbox"
                       checked={isAcknowledged}
-                      onChange={(e) => setIsAcknowledged(e.target.checked)}
-                      required={isAbilitySupport}
+                      onChange={(e) => { setIsAcknowledged(e.target.checked); setFormStatus(null); }}
                       className="mt-0.5 h-4 w-4 shrink-0 rounded border-gray-600 bg-gray-800 text-accent focus:ring-accent focus:ring-offset-gray-900"
                     />
-                    <span className="text-xs text-gray-300">
+                    <span className={`text-xs ${isAbilitySupport && !isAcknowledged && formStatus?.type === 'error' ? 'text-red-400' : 'text-gray-300'}`}>
                       I understand and agree to the 100% upfront payment and 50% post-completion refund.
                     </span>
                   </label>
+                  {isAbilitySupport && !isAcknowledged && formStatus?.type === 'error' && (
+                    <p className="text-xs text-red-400">You must tick this box to continue.</p>
+                  )}
                 </div>
               </motion.div>
             )}
           </div>
 
+          {formStatus && (
+            <div className={`rounded-lg border px-4 py-3 text-sm font-medium ${
+              formStatus.type === 'error'
+                ? 'border-red-800 bg-red-950 text-red-400'
+                : 'border-green-800 bg-green-950 text-green-400'
+            }`}>
+              {formStatus.message}
+            </div>
+          )}
+
           <div className="flex flex-wrap items-center gap-3 pt-1">
-            <button type="submit" className="btn-primary px-6 py-2.5 text-sm">
-              Register Now
+            <button type="submit" disabled={loading} className="btn-primary px-6 py-2.5 text-sm">
+              {loading ? (
+                <span className="flex items-center gap-2">
+                  <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
+                  </svg>
+                  Submitting…
+                </span>
+              ) : 'Register Now'}
             </button>
             <a
               href="https://wa.me/919373498973"
@@ -770,12 +868,14 @@ interface FormFieldProps {
   label: string;
   id: string;
   children: React.ReactNode;
+  error?: string;
 }
 
-const FormField: FC<FormFieldProps> = ({ label, id, children }) => (
+const FormField: FC<FormFieldProps> = ({ label, id, children, error }) => (
   <label htmlFor={id} className="block space-y-1.5">
     <span className="text-xs font-medium text-gray-300">{label}</span>
     {children}
+    {error && <p className="text-xs text-red-400">{error}</p>}
   </label>
 );
 
@@ -786,7 +886,7 @@ const ContactFooter: FC = () => (
         <div>
           <p className="font-semibold text-white">Algomint Technologies</p>
           <div className="mt-3 space-y-1 text-xs">
-            <p>+91 93774 98973</p>
+            <p>+91 93734 98973</p>
             <p>rajvardhanmane891@outlook.com</p>
             <p>India · www.algominttech.in</p>
           </div>
@@ -808,7 +908,7 @@ const ContactFooter: FC = () => (
       </div>
 
       <div className="mt-6 flex flex-col gap-4 border-t border-gray-700 pt-4 md:flex-row md:items-center md:justify-between">
-        <p className="text-xs">© 2025 Algomint Technologies. All rights reserved.</p>
+        <p className="text-xs">© 2026 Algomint Technologies. All rights reserved.</p>
         <div className="flex flex-wrap gap-4 text-xs">
           {[
             { href: '#', label: 'Instagram' },

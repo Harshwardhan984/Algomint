@@ -60,7 +60,7 @@ app.post('/login', async (req, res) => {
   const user = await User.findOne({ email });
   if (!user) return res.status(400).json({ error: "User not found" });
 
-  const isMatch = await bcrypt.compare(password, user.password);
+  const isMatch = bcrypt.compareSync(password, user.password);
   if (!isMatch) return res.status(400).json({ error: "Wrong password" });
 
   const token = jwt.sign({ id: user._id }, JWT_SECRET, { expiresIn: "1d" });
@@ -92,7 +92,7 @@ const enrollmentSchema = new mongoose.Schema({
   name: String,
   email: String,
   phone: String,
-  course: String,
+  course: [String],
   message: String,
   abilitySupport: Boolean,
   acknowledged: Boolean,
@@ -118,8 +118,18 @@ const safe = (str) => `"${String(str || '').replace(/"/g, '""')}"`;
 app.post('/enroll', authMiddleware, async (req, res) => {
   const { name, email, phone, course, message, abilitySupport, acknowledged } = req.body;
 
-  if (!name || !email || !phone || !course) {
+  if (!name || !email || !phone || !course || !Array.isArray(course) || course.length === 0) {
     return res.status(400).json({ error: 'Missing fields' });
+  }
+
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  if (!emailRegex.test(email)) {
+    return res.status(400).json({ error: 'Invalid email address' });
+  }
+
+  const phoneRegex = /^(\+91[\-\s]?)?[6-9]\d{9}$/;
+  if (!phoneRegex.test(phone.replace(/\s/g, ''))) {
+    return res.status(400).json({ error: 'Invalid phone number. Enter a 10-digit Indian mobile number.' });
   }
 
   if (abilitySupport && !acknowledged) {
@@ -151,12 +161,12 @@ app.post('/enroll', authMiddleware, async (req, res) => {
 // ======================
 // ✅ GET APIs
 // ======================
-app.get('/enrollments', async (req, res) => {
+app.get('/enrollments', async (_req, res) => {
   const data = await Enrollment.find().sort({ createdAt: -1 });
   res.json(data);
 });
 
-app.get('/enrollments.csv', (req, res) => {
+app.get('/enrollments.csv', (_req, res) => {
   res.sendFile(FILE);
 });
 
