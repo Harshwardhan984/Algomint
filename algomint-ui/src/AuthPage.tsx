@@ -132,7 +132,7 @@ const AuthPage = ({ setIsLoggedIn }: AuthPageProps) => {
             />
             <div className="text-center">
               <p className="text-sm font-semibold text-white">Algomint Technologies</p>
-              <p className="mt-0.5 text-xs text-gray-400">Coding & Internship Programs</p>
+              <p className="mt-0.5 text-xs text-gray-400">Coding & Internship Guidance</p>
             </div>
           </div>
 

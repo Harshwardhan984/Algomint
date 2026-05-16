@@ -45,7 +45,7 @@ const Navbar: FC = () => (
         />
         <div>
           <p className="text-sm font-semibold text-white">Algomint Technologies</p>
-          <p className="text-[11px] text-gray-400">Coding & Internship Programs</p>
+          <p className="text-[11px] text-gray-400">Coding & Internship Guidance</p>
         </div>
       </a>
 
@@ -84,14 +84,14 @@ const Hero: FC = () => (
     <div className="mx-auto flex max-w-6xl flex-col gap-12 px-4 py-16 md:flex-row md:items-center md:py-24">
       <div className="max-w-xl space-y-6">
         <span className="text-xs font-semibold uppercase tracking-widest text-accent">
-          Training & Internship Program
+          Training & Internship Guidance
         </span>
         <h1 className="text-3xl font-bold text-white md:text-4xl lg:text-[3.25rem]">
           Learn to code.<br />Get job-ready in 90 days.
         </h1>
         <p className="text-base leading-relaxed text-gray-400">
           Live daily sessions in Python, DSA with C++, or Full Stack Web Development.
-          Structured curriculum, real projects, and placement support — taught by a
+          Structured curriculum, real projects, and internship and placement guidance — taught by a
           working developer from PwC.
         </p>
         <div className="flex flex-wrap gap-3">
@@ -109,7 +109,7 @@ const Hero: FC = () => (
           <span><strong className="text-white">3</strong> courses</span>
           <span><strong className="text-white">90</strong> days</span>
           <span><strong className="text-white">Live</strong> daily sessions</span>
-          <span><strong className="text-white">Placement</strong> support included</span>
+          <span><strong className="text-white">Internship & placement</strong> guidance</span>
         </div>
       </div>
 
@@ -170,11 +170,11 @@ const Courses: FC = () => {
     <section id="courses" className="border-b border-gray-700 py-16 md:py-20">
       <div className="mx-auto max-w-6xl px-4">
         <div className="mb-10">
-          <p className="text-xs font-semibold uppercase tracking-widest text-accent">Our Programs</p>
-          <h2 className="mt-2 text-2xl font-bold text-white md:text-3xl">Choose your program</h2>
+          <p className="text-xs font-semibold uppercase tracking-widest text-accent">Our Courses</p>
+          <h2 className="mt-2 text-2xl font-bold text-white md:text-3xl">Choose your course</h2>
           <p className="mt-2 max-w-xl text-sm leading-relaxed text-gray-400">
-            Three 90-day programs taught live every day. Each ends with a real project,
-            resume prep, and placement support.
+            Three 90-day courses taught live every day. Each ends with a real project,
+            resume prep, and internship and placement guidance.
           </p>
         </div>
 
@@ -437,11 +437,11 @@ const WhyUs: FC = () => {
       text: '1–1.5 hour class on Google Meet or Microsoft Teams. Structured, not pre-recorded.',
     },
     {
-      title: 'A real project each month',
-      text: 'You build something new every month and get written feedback on your code.',
+      title: 'A real project',
+      text: 'You build one complete project across the 90 days and get written feedback on your code.',
     },
     {
-      title: 'Placement prep included',
+      title: 'Placement guidance',
       text: 'Resume review, LinkedIn profile, and mock interviews structured for Indian tech companies.',
     },
     {
@@ -465,7 +465,7 @@ const WhyUs: FC = () => {
           <p className="text-xs font-semibold uppercase tracking-widest text-accent">Why Algomint</p>
           <h2 className="mt-2 text-2xl font-bold text-white md:text-3xl">What you actually get</h2>
           <p className="mt-2 max-w-xl text-sm leading-relaxed text-gray-400">
-            Structured curriculum, daily live teaching, and placement support — not just access to recorded videos.
+            Structured curriculum, daily live teaching, and internship and placement guidance — not just access to recorded videos.
           </p>
         </div>
 
