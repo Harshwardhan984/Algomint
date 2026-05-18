@@ -1,58 +1,17 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 
 type TaskStatus = "pending" | "submitted" | "reviewed" | "rejected";
 
 interface Task {
-  id: number;
+  assignmentId: number;
   title: string;
   module: string;
   due: string;
   status: TaskStatus;
   description: string;
+  rejectionNote?: string;
+  submissionFileName?: string;
 }
-
-const allTasks: Task[] = [
-  {
-    id: 1,
-    title: "Build a REST API with Spring Boot",
-    module: "Spring Boot",
-    due: "2025-07-20",
-    status: "pending",
-    description: "Create a full CRUD REST API with proper error handling and Swagger documentation.",
-  },
-  {
-    id: 2,
-    title: "Java OOP Mini-Project",
-    module: "Java Basics",
-    due: "2025-07-10",
-    status: "reviewed",
-    description: "Demonstrate inheritance, polymorphism, and encapsulation through a library management system.",
-  },
-  {
-    id: 3,
-    title: "REST Client using HttpClient",
-    module: "APIs & REST",
-    due: "2025-07-15",
-    status: "submitted",
-    description: "Consume a public API and display formatted JSON results in the console.",
-  },
-  {
-    id: 4,
-    title: "Spring Security Implementation",
-    module: "Spring Boot",
-    due: "2025-07-25",
-    status: "rejected",
-    description: "Add JWT-based authentication to your existing Spring Boot project.",
-  },
-  {
-    id: 5,
-    title: "Database Schema Design",
-    module: "Databases & JPA",
-    due: "2025-07-30",
-    status: "pending",
-    description: "Design normalized schema for an e-commerce platform with ER diagram.",
-  },
-];
 
 const statusConfig: Record<TaskStatus, { label: string; color: string; bg: string }> = {
   pending: { label: "Pending", color: "text-yellow-400", bg: "bg-yellow-400/10" },
@@ -62,18 +21,95 @@ const statusConfig: Record<TaskStatus, { label: string; color: string; bg: strin
 };
 
 export default function Assignments() {
+  const [tasks, setTasks] = useState<Task[]>([]);
   const [filter, setFilter] = useState<TaskStatus | "all">("all");
   const [selected, setSelected] = useState<Task | null>(null);
   const [file, setFile] = useState<File | null>(null);
+  const [loading, setLoading] = useState(true);
 
-  const filtered = filter === "all" ? allTasks : allTasks.filter((t) => t.status === filter);
+  const fetchTasks = (token: string) => {
+    fetch("http://localhost:5000/dashboard/assignments", {
+      headers: { Authorization: token },
+    })
+      .then((res) => res.json())
+      .then((data) => {
+        if (Array.isArray(data)) {
+          setTasks(data);
+        }
+        setLoading(false);
+      })
+      .catch((err) => {
+        console.error("Error loading assignments:", err);
+        setLoading(false);
+      });
+  };
+
+  useEffect(() => {
+    const token = localStorage.getItem("token");
+    if (!token) {
+      setLoading(false);
+      return;
+    }
+    fetchTasks(token);
+  }, []);
+
+  const toBase64 = (file: File): Promise<string> =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.readAsDataURL(file);
+      reader.onload = () => resolve(reader.result as string);
+      reader.onerror = (error) => reject(error);
+    });
+
+  const submitAssignment = async () => {
+    if (!selected || !file) return;
+    const token = localStorage.getItem("token");
+    if (!token) return;
+
+    try {
+      const base64Str = await toBase64(file);
+
+      const res = await fetch("http://localhost:5000/dashboard/assignments/submit", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: token,
+        },
+        body: JSON.stringify({
+          assignmentId: selected.assignmentId,
+          submissionFile: base64Str,
+          submissionFileName: file.name,
+        }),
+      });
+
+      const data = await res.json();
+      if (data.assignment) {
+        fetchTasks(token);
+        setSelected(null);
+        setFile(null);
+        alert("Assignment submitted successfully!");
+      }
+    } catch (err) {
+      console.error("Error submitting assignment:", err);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <div className="w-8 h-8 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  const filtered = filter === "all" ? tasks : tasks.filter((t) => t.status === filter);
 
   const counts = {
-    all: allTasks.length,
-    pending: allTasks.filter((t) => t.status === "pending").length,
-    submitted: allTasks.filter((t) => t.status === "submitted").length,
-    reviewed: allTasks.filter((t) => t.status === "reviewed").length,
-    rejected: allTasks.filter((t) => t.status === "rejected").length,
+    all: tasks.length,
+    pending: tasks.filter((t) => t.status === "pending").length,
+    submitted: tasks.filter((t) => t.status === "submitted").length,
+    reviewed: tasks.filter((t) => t.status === "reviewed").length,
+    rejected: tasks.filter((t) => t.status === "rejected").length,
   };
 
   const today = new Date().toISOString().split("T")[0];
@@ -87,15 +123,15 @@ export default function Assignments() {
       </div>
 
       {/* Today's task highlight */}
-      {allTasks.filter((t) => t.due === today).length > 0 && (
+      {tasks.filter((t) => t.due === today).length > 0 && (
         <div className="bg-indigo-600/20 border border-indigo-500/40 rounded-xl p-4 flex items-start gap-3">
           <span className="text-2xl">📌</span>
           <div>
             <p className="text-indigo-300 font-semibold text-sm">Due Today</p>
-            {allTasks
+            {tasks
               .filter((t) => t.due === today)
               .map((t) => (
-                <p key={t.id} className="text-white text-sm mt-1">{t.title}</p>
+                <p key={t.assignmentId} className="text-white text-sm mt-1">{t.title}</p>
               ))}
           </div>
         </div>
@@ -121,12 +157,12 @@ export default function Assignments() {
       {/* Task list */}
       <div className="space-y-3">
         {filtered.map((task) => {
-          const cfg = statusConfig[task.status];
+          const cfg = statusConfig[task.status] || { label: "Pending", color: "text-yellow-400", bg: "bg-yellow-400/10" };
           const isOverdue = task.due < today && task.status === "pending";
 
           return (
             <div
-              key={task.id}
+              key={task.assignmentId}
               onClick={() => setSelected(task)}
               className="bg-slate-800/60 border border-slate-700 hover:border-slate-600 rounded-xl p-4 cursor-pointer transition-all hover:bg-slate-800/80"
             >
@@ -180,10 +216,16 @@ export default function Assignments() {
 
             <div className="flex items-center gap-2">
               <span className="text-slate-400 text-xs">Status:</span>
-              <span className={`text-xs px-2.5 py-1 rounded-full font-medium ${statusConfig[selected.status].bg} ${statusConfig[selected.status].color}`}>
-                {statusConfig[selected.status].label}
+              <span className={`text-xs px-2.5 py-1 rounded-full font-medium ${statusConfig[selected.status]?.bg || ""} ${statusConfig[selected.status]?.color || ""}`}>
+                {statusConfig[selected.status]?.label || "Pending"}
               </span>
             </div>
+
+            {selected.submissionFileName && (
+              <div className="text-xs text-slate-400">
+                Submitted file: <span className="text-indigo-400">{selected.submissionFileName}</span>
+              </div>
+            )}
 
             {selected.status === "pending" || selected.status === "rejected" ? (
               <div className="space-y-3">
@@ -201,6 +243,7 @@ export default function Assignments() {
                 </label>
                 <button
                   disabled={!file}
+                  onClick={submitAssignment}
                   className="w-full py-2.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-xl text-sm font-medium transition-colors"
                 >
                   Submit Assignment
@@ -208,11 +251,11 @@ export default function Assignments() {
               </div>
             ) : null}
 
-            {selected.status === "rejected" && (
+            {selected.status === "rejected" && selected.rejectionNote && (
               <div className="bg-red-500/10 border border-red-500/30 rounded-lg p-3">
                 <p className="text-red-400 text-xs font-medium">Rejection Note</p>
                 <p className="text-slate-300 text-sm mt-1">
-                  Please revisit the requirements and resubmit with improvements.
+                  {selected.rejectionNote}
                 </p>
               </div>
             )}

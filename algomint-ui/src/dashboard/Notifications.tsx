@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 
 interface Notification {
-  id: number;
+  _id: string;
   type: "assignment" | "assessment" | "announcement" | "certificate" | "attendance" | "message";
   title: string;
   body: string;
@@ -27,70 +27,82 @@ const colorMap: Record<string, string> = {
   message: "bg-blue-500/20 border-blue-500/30",
 };
 
-const initialNotifications: Notification[] = [
-  {
-    id: 1, type: "announcement", read: false,
-    title: "Session Tomorrow",
-    body: "Tech lead session at 10:30 AM — Microservices Architecture. Mandatory attendance.",
-    time: "2h ago",
-  },
-  {
-    id: 2, type: "assignment", read: false,
-    title: "Assignment Due Soon",
-    body: "Build a REST API with Spring Boot — due in 2 days (July 20).",
-    time: "5h ago",
-  },
-  {
-    id: 3, type: "assessment", read: false,
-    title: "New Test Available",
-    body: "Spring Boot MCQ is now available. 25 questions · 25 minutes.",
-    time: "6h ago",
-  },
-  {
-    id: 4, type: "certificate", read: true,
-    title: "Certificate Earned 🎉",
-    body: "You've earned the REST API Development certificate from AlgoMint.",
-    time: "1d ago",
-  },
-  {
-    id: 5, type: "attendance", read: true,
-    title: "Attendance Reminder",
-    body: "You haven't marked today's attendance yet. Don't forget!",
-    time: "1d ago",
-  },
-  {
-    id: 6, type: "message", read: true,
-    title: "Mentor Replied",
-    body: "Mr. Rajesh Sharma replied to your question about Spring Security.",
-    time: "2d ago",
-  },
-  {
-    id: 7, type: "assignment", read: true,
-    title: "Assignment Reviewed",
-    body: "Your Java OOP Mini-Project has been reviewed. Score: 80%.",
-    time: "3d ago",
-  },
-];
-
 export default function Notifications() {
-  const [notifications, setNotifications] = useState<Notification[]>(initialNotifications);
+  const [notifications, setNotifications] = useState<Notification[]>([]);
   const [filter, setFilter] = useState<"all" | "unread">("all");
+  const [loading, setLoading] = useState(true);
 
-  const unreadCount = notifications.filter((n) => !n.read).length;
+  const fetchNotifications = (token: string) => {
+    fetch("http://localhost:5000/dashboard/notifications", {
+      headers: { Authorization: token },
+    })
+      .then((res) => res.json())
+      .then((data) => {
+        if (Array.isArray(data)) {
+          setNotifications(data);
+        }
+        setLoading(false);
+      })
+      .catch((err) => {
+        console.error("Error loading notifications:", err);
+        setLoading(false);
+      });
+  };
+
+  useEffect(() => {
+    const token = localStorage.getItem("token");
+    if (!token) {
+      setLoading(false);
+      return;
+    }
+    fetchNotifications(token);
+  }, []);
 
   const markAllRead = () => {
-    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+    const token = localStorage.getItem("token");
+    if (!token) return;
+
+    fetch("http://localhost:5000/dashboard/notifications/read-all", {
+      method: "POST",
+      headers: { Authorization: token },
+    })
+      .then(() => fetchNotifications(token))
+      .catch((err) => console.error("Error marking all read:", err));
   };
 
-  const markRead = (id: number) => {
-    setNotifications((prev) =>
-      prev.map((n) => (n.id === id ? { ...n, read: true } : n))
+  const markRead = (id: string) => {
+    const token = localStorage.getItem("token");
+    if (!token) return;
+
+    fetch(`http://localhost:5000/dashboard/notifications/${id}/read`, {
+      method: "POST",
+      headers: { Authorization: token },
+    })
+      .then(() => fetchNotifications(token))
+      .catch((err) => console.error("Error marking read:", err));
+  };
+
+  const remove = (id: string) => {
+    const token = localStorage.getItem("token");
+    if (!token) return;
+
+    fetch(`http://localhost:5000/dashboard/notifications/${id}`, {
+      method: "DELETE",
+      headers: { Authorization: token },
+    })
+      .then(() => fetchNotifications(token))
+      .catch((err) => console.error("Error dismissing notification:", err));
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <div className="w-8 h-8 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+      </div>
     );
-  };
+  }
 
-  const remove = (id: number) => {
-    setNotifications((prev) => prev.filter((n) => n.id !== id));
-  };
+  const unreadCount = notifications.filter((n) => !n.read).length;
 
   const filtered = filter === "unread"
     ? notifications.filter((n) => !n.read)
@@ -149,7 +161,7 @@ export default function Notifications() {
         <div className="space-y-2">
           {filtered.map((notif) => (
             <div
-              key={notif.id}
+              key={notif._id}
               className={`flex items-start gap-4 border rounded-xl p-4 transition-all ${
                 !notif.read
                   ? "bg-slate-800/80 border-slate-600"
@@ -158,9 +170,9 @@ export default function Notifications() {
             >
               {/* Icon */}
               <div
-                className={`w-10 h-10 rounded-xl border flex items-center justify-center text-lg shrink-0 ${colorMap[notif.type]}`}
+                className={`w-10 h-10 rounded-xl border flex items-center justify-center text-lg shrink-0 ${colorMap[notif.type] || "bg-indigo-500/20"}`}
               >
-                {iconMap[notif.type]}
+                {iconMap[notif.type] || "🔔"}
               </div>
 
               {/* Content */}
@@ -181,14 +193,14 @@ export default function Notifications() {
               <div className="flex flex-col gap-1 shrink-0">
                 {!notif.read && (
                   <button
-                    onClick={() => markRead(notif.id)}
+                    onClick={() => markRead(notif._id)}
                     className="text-xs text-indigo-400 hover:text-indigo-300 whitespace-nowrap transition-colors"
                   >
                     Mark read
                   </button>
                 )}
                 <button
-                  onClick={() => remove(notif.id)}
+                  onClick={() => remove(notif._id)}
                   className="text-xs text-slate-500 hover:text-red-400 transition-colors"
                 >
                   Dismiss

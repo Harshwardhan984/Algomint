@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 
 interface ProfileData {
   name: string;
@@ -26,19 +26,143 @@ const initial: ProfileData = {
   skills: ["Java", "Spring Boot", "REST APIs", "SQL", "Git", "React"],
 };
 
+interface SavedResume {
+  name: string;
+  base64: string;
+}
+
 export default function Profile() {
   const [profile, setProfile] = useState<ProfileData>(initial);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<ProfileData>(initial);
   const [newSkill, setNewSkill] = useState("");
-  const [resume, setResume] = useState<File | null>(null);
+  const [resumeFile, setResumeFile] = useState<File | null>(null);
+  const [savedResume, setSavedResume] = useState<SavedResume | null>(null);
   const [saved, setSaved] = useState(false);
+  const [loading, setLoading] = useState(true);
 
-  const save = () => {
-    setProfile(draft);
-    setEditing(false);
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2500);
+  useEffect(() => {
+    const token = localStorage.getItem("token");
+    if (!token) {
+      setLoading(false);
+      return;
+    }
+
+    fetch("http://localhost:5000/dashboard/profile", {
+      headers: { Authorization: token },
+    })
+      .then((res) => res.json())
+      .then((data) => {
+        if (data) {
+          const profileInfo = {
+            name: data.name || "",
+            email: data.email || "",
+            phone: data.phone || "",
+            course: data.course || "",
+            batch: data.batch || "",
+            college: data.college || "",
+            github: data.github || "",
+            linkedin: data.linkedin || "",
+            bio: data.bio || "",
+            skills: data.skills || [],
+          };
+          setProfile(profileInfo);
+          setDraft(profileInfo);
+          if (data.resumeBase64 && data.resumeName) {
+            setSavedResume({ name: data.resumeName, base64: data.resumeBase64 });
+          }
+        }
+        setLoading(false);
+      })
+      .catch((err) => {
+        console.error("Error loading profile:", err);
+        setLoading(false);
+      });
+  }, []);
+
+  const toBase64 = (file: File): Promise<string> =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.readAsDataURL(file);
+      reader.onload = () => resolve(reader.result as string);
+      reader.onerror = (error) => reject(error);
+    });
+
+  const save = async () => {
+    const token = localStorage.getItem("token");
+    if (!token) return;
+
+    let resumeBase64 = savedResume?.base64 || "";
+    let resumeName = savedResume?.name || "";
+
+    if (resumeFile) {
+      try {
+        resumeBase64 = await toBase64(resumeFile);
+        resumeName = resumeFile.name;
+      } catch (err) {
+        console.error("Base64 conversion error:", err);
+      }
+    }
+
+    const payload = {
+      ...draft,
+      resumeBase64,
+      resumeName,
+    };
+
+    fetch("http://localhost:5000/dashboard/profile", {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: token,
+      },
+      body: JSON.stringify(payload),
+    })
+      .then((res) => res.json())
+      .then((data) => {
+        if (data) {
+          const updatedProfile = {
+            name: data.name || "",
+            email: data.email || "",
+            phone: data.phone || "",
+            course: data.course || "",
+            batch: data.batch || "",
+            college: data.college || "",
+            github: data.github || "",
+            linkedin: data.linkedin || "",
+            bio: data.bio || "",
+            skills: data.skills || [],
+          };
+          setProfile(updatedProfile);
+          setDraft(updatedProfile);
+          if (data.resumeBase64 && data.resumeName) {
+            setSavedResume({ name: data.resumeName, base64: data.resumeBase64 });
+            setResumeFile(null);
+          } else {
+            setSavedResume(null);
+          }
+        }
+        setEditing(false);
+        setSaved(true);
+        setTimeout(() => setSaved(false), 2500);
+      })
+      .catch((err) => console.error("Error saving profile:", err));
+  };
+
+  const removeResume = () => {
+    setSavedResume(null);
+    setResumeFile(null);
+    // Persist this removal in the draft
+  };
+
+  const downloadResume = () => {
+    if (!savedResume) return;
+    const link = document.createElement("a");
+    link.href = savedResume.base64;
+    link.download = savedResume.name;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
   };
 
   const addSkill = () => {
@@ -68,6 +192,18 @@ export default function Profile() {
       )}
     </div>
   );
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <div className="w-8 h-8 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  const initials = profile.name
+    ? profile.name.split(" ").map((n) => n[0]).join("").slice(0, 2)
+    : "ST";
 
   return (
     <div className="space-y-6">
@@ -114,14 +250,8 @@ export default function Profile() {
         <div className="flex items-center gap-5 flex-wrap">
           <div className="relative">
             <div className="w-20 h-20 rounded-full bg-indigo-600/30 border-2 border-indigo-500/40 flex items-center justify-center text-3xl font-bold text-indigo-300">
-              {profile.name.split(" ").map((n) => n[0]).join("").slice(0, 2)}
+              {initials}
             </div>
-            {editing && (
-              <label className="absolute bottom-0 right-0 w-7 h-7 bg-indigo-600 rounded-full flex items-center justify-center cursor-pointer hover:bg-indigo-500 transition-colors">
-                <span className="text-xs text-white">📷</span>
-                <input type="file" accept="image/*" className="hidden" />
-              </label>
-            )}
           </div>
           <div>
             <p className="text-white font-bold text-xl">{profile.name}</p>
@@ -200,21 +330,30 @@ export default function Profile() {
       {/* Resume */}
       <div className="bg-slate-800/60 border border-slate-700 rounded-xl p-5">
         <h2 className="text-white font-semibold text-sm mb-4">Resume</h2>
-        {resume ? (
+        {savedResume || resumeFile ? (
           <div className="flex items-center justify-between bg-slate-900 border border-slate-700 rounded-xl px-4 py-3">
             <div className="flex items-center gap-3">
               <span className="text-2xl">📄</span>
               <div>
-                <p className="text-slate-200 text-sm">{resume.name}</p>
-                <p className="text-slate-500 text-xs">{(resume.size / 1024).toFixed(0)} KB</p>
+                <p className="text-slate-200 text-sm">
+                  {resumeFile ? resumeFile.name : savedResume?.name}
+                </p>
+                <p className="text-slate-500 text-xs">
+                  {resumeFile ? `${(resumeFile.size / 1024).toFixed(0)} KB` : "Uploaded Resume"}
+                </p>
               </div>
             </div>
             <div className="flex gap-2">
-              <button className="text-xs bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-1.5 rounded-lg transition-colors">
-                Download
-              </button>
+              {savedResume && (
+                <button
+                  onClick={downloadResume}
+                  className="text-xs bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-1.5 rounded-lg transition-colors"
+                >
+                  Download
+                </button>
+              )}
               <button
-                onClick={() => setResume(null)}
+                onClick={removeResume}
                 className="text-xs bg-slate-700 hover:bg-slate-600 text-slate-300 px-3 py-1.5 rounded-lg transition-colors"
               >
                 Remove
@@ -230,7 +369,7 @@ export default function Profile() {
               type="file"
               accept=".pdf"
               className="hidden"
-              onChange={(e) => setResume(e.target.files?.[0] || null)}
+              onChange={(e) => setResumeFile(e.target.files?.[0] || null)}
             />
           </label>
         )}

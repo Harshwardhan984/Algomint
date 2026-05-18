@@ -1,3 +1,5 @@
+import { useState, useEffect } from "react";
+
 const weeklyHours = [
   { day: "Mon", hours: 8.5 },
   { day: "Tue", hours: 7.0 },
@@ -6,14 +8,6 @@ const weeklyHours = [
   { day: "Fri", hours: 8.0 },
   { day: "Sat", hours: 4.0 },
   { day: "Sun", hours: 0 },
-];
-
-const moduleProgress = [
-  { name: "Java Basics", progress: 100, color: "bg-green-500" },
-  { name: "APIs & REST", progress: 100, color: "bg-green-500" },
-  { name: "Spring Boot", progress: 55, color: "bg-indigo-500" },
-  { name: "Databases & JPA", progress: 0, color: "bg-slate-600" },
-  { name: "Microservices", progress: 0, color: "bg-slate-600" },
 ];
 
 const skillRadar = [
@@ -25,11 +19,61 @@ const skillRadar = [
   { skill: "Problem Solving", level: 70 },
 ];
 
+interface Module {
+  id: number;
+  title: string;
+  status: string;
+  lessons: { id: number; completed: boolean }[];
+}
+
+interface Stats {
+  trainingProgress: number;
+  modulesCompleted: number;
+  attendanceThisMonth: number;
+}
+
 const maxHours = Math.max(...weeklyHours.map((d) => d.hours));
 
 export default function Progress() {
+  const [modules, setModules] = useState<Module[]>([]);
+  const [stats, setStats] = useState<Stats | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const token = localStorage.getItem("token");
+    if (!token) {
+      setLoading(false);
+      return;
+    }
+
+    Promise.all([
+      fetch("http://localhost:5000/dashboard/stats", { headers: { Authorization: token } }).then((r) => r.json()),
+      fetch("http://localhost:5000/dashboard/training", { headers: { Authorization: token } }).then((r) => r.json()),
+    ])
+      .then(([statsData, trainingData]) => {
+        if (statsData) setStats(statsData);
+        if (Array.isArray(trainingData)) setModules(trainingData);
+        setLoading(false);
+      })
+      .catch((err) => {
+        console.error("Error loading progress analytics:", err);
+        setLoading(false);
+      });
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <div className="w-8 h-8 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
+
   const totalHours = weeklyHours.reduce((s, d) => s + d.hours, 0);
-  const avgHours = (totalHours / weeklyHours.filter((d) => d.hours > 0).length).toFixed(1);
+  const avgHours = (totalHours / weeklyHours.filter((d) => d.hours > 0).length || 1).toFixed(1);
+
+  const overallProgress = stats ? `${stats.trainingProgress}%` : "0%";
+  const attendanceCount = stats ? stats.attendanceThisMonth : 0;
 
   return (
     <div className="space-y-6">
@@ -42,9 +86,9 @@ export default function Progress() {
       {/* Summary cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {[
-          { label: "Overall Progress", value: "58%", sub: "+5% this week", color: "text-indigo-400" },
+          { label: "Overall Progress", value: overallProgress, sub: "Dynamic checkmarks", color: "text-indigo-400" },
           { label: "Hours This Week", value: `${totalHours}h`, sub: `Avg ${avgHours}h/day`, color: "text-blue-400" },
-          { label: "Current Streak", value: "12 days", sub: "Best: 18 days", color: "text-yellow-400" },
+          { label: "Attendance Marked", value: `${attendanceCount} days`, sub: "This month", color: "text-yellow-400" },
           { label: "Score Average", value: "84%", sub: "Across all quizzes", color: "text-green-400" },
         ].map((c) => (
           <div key={c.label} className="bg-slate-800/60 border border-slate-700 rounded-xl p-4">
@@ -80,22 +124,28 @@ export default function Progress() {
       <div className="bg-slate-800/60 border border-slate-700 rounded-xl p-5">
         <h2 className="text-white font-semibold text-sm mb-5">Module Completion</h2>
         <div className="space-y-4">
-          {moduleProgress.map((m) => (
-            <div key={m.name}>
-              <div className="flex justify-between text-sm mb-1.5">
-                <span className="text-slate-300">{m.name}</span>
-                <span className={m.progress === 100 ? "text-green-400" : "text-slate-400"}>
-                  {m.progress}%
-                </span>
+          {modules.map((m) => {
+            const completedCount = m.lessons.filter((l) => l.completed).length;
+            const progressPct = m.lessons.length > 0 ? Math.round((completedCount / m.lessons.length) * 100) : 0;
+            const barColor = progressPct === 100 ? "bg-green-500" : progressPct > 0 ? "bg-indigo-500" : "bg-slate-600";
+
+            return (
+              <div key={m.id}>
+                <div className="flex justify-between text-sm mb-1.5">
+                  <span className="text-slate-300">{m.title}</span>
+                  <span className={progressPct === 100 ? "text-green-400" : "text-slate-400"}>
+                    {progressPct}%
+                  </span>
+                </div>
+                <div className="h-2 bg-slate-700 rounded-full overflow-hidden">
+                  <div
+                    className={`h-full rounded-full transition-all ${barColor}`}
+                    style={{ width: `${progressPct}%` }}
+                  />
+                </div>
               </div>
-              <div className="h-2 bg-slate-700 rounded-full overflow-hidden">
-                <div
-                  className={`h-full rounded-full transition-all ${m.color}`}
-                  style={{ width: `${m.progress}%` }}
-                />
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
 

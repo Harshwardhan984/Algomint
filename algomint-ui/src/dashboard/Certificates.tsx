@@ -1,3 +1,5 @@
+import { useState, useEffect } from "react";
+
 interface Certificate {
   id: number;
   title: string;
@@ -7,50 +9,6 @@ interface Certificate {
   progress?: number;
   icon: string;
 }
-
-const certificates: Certificate[] = [
-  {
-    id: 1,
-    title: "Java Fundamentals",
-    issuer: "AlgoMint",
-    date: "July 8, 2025",
-    status: "earned",
-    icon: "☕",
-  },
-  {
-    id: 2,
-    title: "REST API Development",
-    issuer: "AlgoMint",
-    date: "July 12, 2025",
-    status: "earned",
-    icon: "🔌",
-  },
-  {
-    id: 3,
-    title: "Spring Boot Developer",
-    issuer: "AlgoMint",
-    date: null,
-    status: "in-progress",
-    progress: 60,
-    icon: "🌱",
-  },
-  {
-    id: 4,
-    title: "Full Stack Java Developer",
-    issuer: "AlgoMint",
-    date: null,
-    status: "locked",
-    icon: "🏆",
-  },
-  {
-    id: 5,
-    title: "Internship Completion",
-    issuer: "AlgoMint Technologies",
-    date: null,
-    status: "locked",
-    icon: "🎓",
-  },
-];
 
 const achievements = [
   { icon: "🔥", title: "12-Day Streak", desc: "Logged in 12 consecutive days", earned: true },
@@ -62,6 +20,101 @@ const achievements = [
 ];
 
 export default function Certificates() {
+  const [modules, setModules] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const token = localStorage.getItem("token");
+    if (!token) {
+      setLoading(false);
+      return;
+    }
+    fetch("http://localhost:5000/dashboard/training", {
+      headers: { Authorization: token },
+    })
+      .then((r) => r.json())
+      .then((data) => {
+        if (Array.isArray(data)) {
+          setModules(data);
+        }
+        setLoading(false);
+      })
+      .catch((err) => {
+        console.error("Error loading certificates:", err);
+        setLoading(false);
+      });
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <div className="w-8 h-8 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  const getModuleStatus = (id: number): "earned" | "in-progress" | "locked" => {
+    const mod = modules.find((m) => m.id === id);
+    if (!mod) return "locked";
+    if (mod.status === "completed") return "earned";
+    if (mod.status === "in-progress") return "in-progress";
+    return "locked";
+  };
+
+  const getModuleProgress = (id: number): number => {
+    const mod = modules.find((m) => m.id === id);
+    if (!mod) return 0;
+    const completed = mod.lessons.filter((l: any) => l.completed).length;
+    return mod.lessons.length > 0 ? Math.round((completed / mod.lessons.length) * 100) : 0;
+  };
+
+  const certificates: Certificate[] = [
+    {
+      id: 1,
+      title: "Java Fundamentals",
+      issuer: "AlgoMint",
+      date: getModuleStatus(1) === "earned" ? "July 8, 2025" : null,
+      status: getModuleStatus(1),
+      progress: getModuleProgress(1),
+      icon: "☕",
+    },
+    {
+      id: 2,
+      title: "REST API Development",
+      issuer: "AlgoMint",
+      date: getModuleStatus(2) === "earned" ? "July 12, 2025" : null,
+      status: getModuleStatus(2),
+      progress: getModuleProgress(2),
+      icon: "🔌",
+    },
+    {
+      id: 3,
+      title: "Spring Boot Developer",
+      issuer: "AlgoMint",
+      date: getModuleStatus(3) === "earned" ? "July 18, 2025" : null,
+      status: getModuleStatus(3),
+      progress: getModuleProgress(3),
+      icon: "🌱",
+    },
+    {
+      id: 4,
+      title: "Full Stack Java Developer",
+      issuer: "AlgoMint",
+      date: getModuleStatus(4) === "earned" ? "July 24, 2025" : null,
+      status: getModuleStatus(4),
+      progress: getModuleProgress(4),
+      icon: "🏆",
+    },
+    {
+      id: 5,
+      title: "Internship Completion",
+      issuer: "AlgoMint Technologies",
+      date: modules.length > 0 && modules.every((m) => m.status === "completed") ? "July 31, 2025" : null,
+      status: modules.length > 0 && modules.every((m) => m.status === "completed") ? "earned" : "locked",
+      icon: "🎓",
+    },
+  ];
+
   const earned = certificates.filter((c) => c.status === "earned").length;
 
   return (

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 
 interface Module {
   id: number;
@@ -14,57 +14,6 @@ interface Lesson {
   duration?: string;
   completed: boolean;
 }
-
-const modules: Module[] = [
-  {
-    id: 1,
-    title: "Java Basics",
-    status: "completed",
-    lessons: [
-      { id: 1, title: "Introduction to Java", type: "video", duration: "18 min", completed: true },
-      { id: 2, title: "Variables & Data Types", type: "video", duration: "22 min", completed: true },
-      { id: 3, title: "Java Basics Notes", type: "pdf", completed: true },
-      { id: 4, title: "Hello World Practice", type: "code", completed: true },
-      { id: 5, title: "Module 1 Quiz", type: "quiz", completed: true },
-    ],
-  },
-  {
-    id: 2,
-    title: "APIs & REST",
-    status: "completed",
-    lessons: [
-      { id: 6, title: "What is an API?", type: "video", duration: "15 min", completed: true },
-      { id: 7, title: "REST Architecture", type: "video", duration: "28 min", completed: true },
-      { id: 8, title: "REST API Cheat Sheet", type: "pdf", completed: true },
-      { id: 9, title: "Build a REST Client", type: "code", completed: true },
-      { id: 10, title: "API Quiz", type: "quiz", completed: true },
-    ],
-  },
-  {
-    id: 3,
-    title: "Spring Boot",
-    status: "in-progress",
-    lessons: [
-      { id: 11, title: "Spring Boot Introduction", type: "video", duration: "32 min", completed: true },
-      { id: 12, title: "Dependency Injection", type: "video", duration: "25 min", completed: true },
-      { id: 13, title: "Spring Boot Notes", type: "pdf", completed: false },
-      { id: 14, title: "Build a CRUD App", type: "code", completed: false },
-      { id: 15, title: "Assignment: REST API", type: "assignment", completed: false },
-      { id: 16, title: "Spring Boot Quiz", type: "quiz", completed: false },
-    ],
-  },
-  {
-    id: 4,
-    title: "Databases & JPA",
-    status: "locked",
-    lessons: [
-      { id: 17, title: "SQL Foundations", type: "video", duration: "20 min", completed: false },
-      { id: 18, title: "JPA & Hibernate", type: "video", duration: "35 min", completed: false },
-      { id: 19, title: "Database Design Notes", type: "pdf", completed: false },
-      { id: 20, title: "Module 4 Quiz", type: "quiz", completed: false },
-    ],
-  },
-];
 
 const typeIcon: Record<string, string> = {
   video: "▶",
@@ -83,8 +32,62 @@ const typeColor: Record<string, string> = {
 };
 
 export default function Training() {
+  const [modules, setModules] = useState<Module[]>([]);
   const [openModule, setOpenModule] = useState<number | null>(3);
   const [activeTab, setActiveTab] = useState<"modules" | "downloads">("modules");
+  const [loading, setLoading] = useState(true);
+
+  const fetchModules = (token: string) => {
+    fetch("http://localhost:5000/dashboard/training", {
+      headers: { Authorization: token },
+    })
+      .then((r) => r.json())
+      .then((data) => {
+        if (Array.isArray(data)) {
+          setModules(data);
+        }
+        setLoading(false);
+      })
+      .catch((err) => {
+        console.error("Error loading training modules:", err);
+        setLoading(false);
+      });
+  };
+
+  useEffect(() => {
+    const token = localStorage.getItem("token");
+    if (!token) {
+      setLoading(false);
+      return;
+    }
+    fetchModules(token);
+  }, []);
+
+  const toggleLesson = (lessonId: number) => {
+    const token = localStorage.getItem("token");
+    if (!token) return;
+
+    fetch("http://localhost:5000/dashboard/training/toggle-lesson", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: token,
+      },
+      body: JSON.stringify({ lessonId }),
+    })
+      .then(() => {
+        fetchModules(token);
+      })
+      .catch((err) => console.error("Error toggling lesson completion:", err));
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <div className="w-8 h-8 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
 
   const completedCount = modules.filter((m) => m.status === "completed").length;
   const totalLessons = modules.flatMap((m) => m.lessons).length;
@@ -103,8 +106,8 @@ export default function Training() {
         {[
           { label: "Modules Done", value: `${completedCount}/${modules.length}`, color: "text-indigo-400" },
           { label: "Lessons Done", value: `${completedLessons}/${totalLessons}`, color: "text-green-400" },
-          { label: "In Progress", value: "1", color: "text-yellow-400" },
-          { label: "Locked", value: "1", color: "text-slate-400" },
+          { label: "In Progress", value: modules.filter((m) => m.status === "in-progress").length, color: "text-yellow-400" },
+          { label: "Locked", value: modules.filter((m) => m.status === "locked").length, color: "text-slate-400" },
         ].map((s) => (
           <div key={s.label} className="bg-slate-800/60 border border-slate-700 rounded-xl p-4">
             <p className="text-slate-400 text-xs uppercase tracking-wider">{s.label}</p>
@@ -202,6 +205,7 @@ export default function Training() {
                     {mod.lessons.map((lesson) => (
                       <div
                         key={lesson.id}
+                        onClick={() => toggleLesson(lesson.id)}
                         className="flex items-center justify-between px-6 py-3 hover:bg-slate-700/30 transition-colors cursor-pointer"
                       >
                         <div className="flex items-center gap-3">
@@ -209,7 +213,7 @@ export default function Training() {
                             {typeIcon[lesson.type]}
                           </span>
                           <div>
-                            <p className={`text-sm ${lesson.completed ? "text-slate-300" : "text-slate-400"}`}>
+                            <p className={`text-sm ${lesson.completed ? "text-slate-300 line-through" : "text-slate-400"}`}>
                               {lesson.title}
                             </p>
                             {lesson.duration && (

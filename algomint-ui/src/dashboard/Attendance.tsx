@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 
 interface AttendanceRecord {
   date: string;
@@ -8,19 +8,6 @@ interface AttendanceRecord {
   status: "present" | "absent" | "late";
 }
 
-const records: AttendanceRecord[] = [
-  { date: "2025-07-14", login: "09:02", logout: "18:05", hours: "9h 3m", status: "present" },
-  { date: "2025-07-13", login: "09:45", logout: "17:30", hours: "7h 45m", status: "late" },
-  { date: "2025-07-12", login: "—", logout: "—", hours: "—", status: "absent" },
-  { date: "2025-07-11", login: "09:00", logout: "18:00", hours: "9h 0m", status: "present" },
-  { date: "2025-07-10", login: "09:05", logout: "18:10", hours: "9h 5m", status: "present" },
-  { date: "2025-07-09", login: "09:01", logout: "17:58", hours: "8h 57m", status: "present" },
-  { date: "2025-07-08", login: "10:15", logout: "17:00", hours: "6h 45m", status: "late" },
-  { date: "2025-07-07", login: "09:00", logout: "18:00", hours: "9h 0m", status: "present" },
-  { date: "2025-07-04", login: "—", logout: "—", hours: "—", status: "absent" },
-  { date: "2025-07-03", login: "09:00", logout: "18:00", hours: "9h 0m", status: "present" },
-];
-
 const statusStyle: Record<string, { label: string; color: string; bg: string }> = {
   present: { label: "Present", color: "text-green-400", bg: "bg-green-400/10" },
   absent: { label: "Absent", color: "text-red-400", bg: "bg-red-400/10" },
@@ -28,16 +15,78 @@ const statusStyle: Record<string, { label: string; color: string; bg: string }> 
 };
 
 export default function Attendance() {
-  const [marked, setMarked] = useState(false);
+  const [records, setRecords] = useState<AttendanceRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const fetchAttendance = (token: string) => {
+    fetch("http://localhost:5000/dashboard/attendance", {
+      headers: { Authorization: token },
+    })
+      .then((res) => res.json())
+      .then((data) => {
+        if (Array.isArray(data)) {
+          setRecords(data);
+        }
+        setLoading(false);
+      })
+      .catch((err) => {
+        console.error("Error loading attendance:", err);
+        setLoading(false);
+      });
+  };
+
+  useEffect(() => {
+    const token = localStorage.getItem("token");
+    if (!token) {
+      setLoading(false);
+      return;
+    }
+    fetchAttendance(token);
+  }, []);
+
+  const markAttendance = () => {
+    const token = localStorage.getItem("token");
+    if (!token) return;
+
+    fetch("http://localhost:5000/dashboard/attendance/mark", {
+      method: "POST",
+      headers: {
+        Authorization: token,
+      },
+    })
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.record) {
+          fetchAttendance(token);
+        } else if (data.error) {
+          alert(data.error);
+        }
+      })
+      .catch((err) => console.error("Error marking attendance:", err));
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <div className="w-8 h-8 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  const todayStr = new Date().toISOString().split("T")[0];
+  const marked = records.some((r) => r.date === todayStr);
 
   const total = records.length;
   const present = records.filter((r) => r.status === "present").length;
   const late = records.filter((r) => r.status === "late").length;
   const absent = records.filter((r) => r.status === "absent").length;
-  const percentage = Math.round(((present + late) / total) * 100);
+  const percentage = total > 0 ? Math.round(((present + late) / total) * 100) : 100;
 
   const today = new Date().toLocaleDateString("en-US", {
-    weekday: "long", year: "numeric", month: "long", day: "numeric",
+    weekday: "long",
+    year: "numeric",
+    month: "long",
+    day: "numeric",
   });
   const now = new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
 
@@ -70,8 +119,12 @@ export default function Attendance() {
           <svg viewBox="0 0 36 36" className="w-full h-full -rotate-90">
             <circle cx="18" cy="18" r="15.9" fill="none" stroke="#1e293b" strokeWidth="3" />
             <circle
-              cx="18" cy="18" r="15.9" fill="none"
-              stroke="#6366f1" strokeWidth="3"
+              cx="18"
+              cy="18"
+              r="15.9"
+              fill="none"
+              stroke="#6366f1"
+              strokeWidth="3"
               strokeDasharray={`${percentage} ${100 - percentage}`}
               strokeLinecap="round"
             />
@@ -83,7 +136,7 @@ export default function Attendance() {
         <div>
           <p className="text-white font-semibold">Overall Attendance</p>
           <p className="text-slate-400 text-sm mt-1">
-            {present + late} of {total} working days attended
+            {present + late} of {total || 1} working days attended
           </p>
           <div className="flex gap-4 mt-2">
             <span className="text-xs text-green-400">● Present: {present}</span>
@@ -107,7 +160,7 @@ export default function Attendance() {
             </div>
           ) : (
             <button
-              onClick={() => setMarked(true)}
+              onClick={markAttendance}
               className="bg-indigo-600 hover:bg-indigo-500 text-white px-5 py-2.5 rounded-xl text-sm font-medium transition-colors"
             >
               Mark Present
@@ -134,7 +187,7 @@ export default function Attendance() {
             </thead>
             <tbody className="divide-y divide-slate-700/50">
               {records.map((r) => {
-                const cfg = statusStyle[r.status];
+                const cfg = statusStyle[r.status] || { label: "Present", color: "text-green-400", bg: "bg-green-400/10" };
                 return (
                   <tr key={r.date} className="hover:bg-slate-700/20 transition-colors">
                     <td className="px-5 py-3 text-slate-300">{r.date}</td>
