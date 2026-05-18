@@ -3,8 +3,9 @@
  *
  * Renders as a fixed backdrop over the current page (not a separate route).
  * Clicking the backdrop or the ✕ button calls onClose to dismiss.
- * On successful login the token is stored in localStorage and setIsLoggedIn(true)
+ * On successful login the token is stored in localStorage and setIsLoggedIn(true, name, email)
  * is called, which closes the modal via the handleLogin callback in App.tsx.
+ * The name and email are passed so App can store them for dashboard display.
  */
 
 import { useState, useRef } from "react";
@@ -12,7 +13,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import logoImage from "../logo.png";
 
 interface AuthPageProps {
-  setIsLoggedIn: (value: boolean) => void;
+  setIsLoggedIn: (value: boolean, name?: string, email?: string) => void;
   onClose: () => void;
 }
 
@@ -26,7 +27,6 @@ interface InputFieldProps {
 }
 
 // ─── InputField ───────────────────────────────────────────────────────────────
-// Controlled input with a left-side icon that changes colour on focus.
 const InputField = ({ id, name, type, placeholder, icon, required }: InputFieldProps) => {
   const [focused, setFocused] = useState(false);
 
@@ -56,10 +56,6 @@ const InputField = ({ id, name, type, placeholder, icon, required }: InputFieldP
 };
 
 // ─── AuthPage ─────────────────────────────────────────────────────────────────
-// Modal with a tab switcher between Sign In and Create Account.
-// After login: token is saved to localStorage, then setIsLoggedIn(true) is
-// called (which closes the modal via the App-level handleLogin callback).
-// After signup: switches to the Sign In tab so the user can log in immediately.
 const AuthPage = ({ setIsLoggedIn, onClose }: AuthPageProps) => {
   const [isLogin, setIsLogin] = useState(true);
   const [loading, setLoading] = useState(false);
@@ -89,8 +85,11 @@ const AuthPage = ({ setIsLoggedIn, onClose }: AuthPageProps) => {
 
       if (isLogin && result.token) {
         localStorage.setItem("token", result.token);
+        // Store name and email so dashboard can use them
+        const userName = (data.name as string) || result.name || "";
+        const userEmail = (data.email as string) || result.email || "";
         setSuccess("Welcome back! Redirecting…");
-        setTimeout(() => setIsLoggedIn(true), 800);
+        setTimeout(() => setIsLoggedIn(true, userName, userEmail), 800);
       } else if (!isLogin && res.ok) {
         setSuccess("Account created. Please log in.");
         setTimeout(() => {
