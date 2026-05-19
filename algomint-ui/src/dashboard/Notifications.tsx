@@ -27,13 +27,13 @@ const colorMap: Record<string, string> = {
   message: "bg-blue-500/20 border-blue-500/30",
 };
 
-export default function Notifications() {
+export default function Notifications({ activeCourse }: { activeCourse: string }) {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [filter, setFilter] = useState<"all" | "unread">("all");
   const [loading, setLoading] = useState(true);
 
-  const fetchNotifications = (token: string) => {
-    fetch("http://localhost:5000/dashboard/notifications", {
+  const fetchNotifications = (token: string, course: string) => {
+    fetch(`http://localhost:5000/dashboard/notifications?course=${course}`, {
       headers: { Authorization: token },
     })
       .then((res) => res.json())
@@ -51,12 +51,13 @@ export default function Notifications() {
 
   useEffect(() => {
     const token = localStorage.getItem("token");
-    if (!token) {
+    if (!token || !activeCourse) {
       setLoading(false);
       return;
     }
-    fetchNotifications(token);
-  }, []);
+    setLoading(true);
+    fetchNotifications(token, activeCourse);
+  }, [activeCourse]);
 
   const markAllRead = () => {
     const token = localStorage.getItem("token");
@@ -66,7 +67,7 @@ export default function Notifications() {
       method: "POST",
       headers: { Authorization: token },
     })
-      .then(() => fetchNotifications(token))
+      .then(() => fetchNotifications(token, activeCourse))
       .catch((err) => console.error("Error marking all read:", err));
   };
 
@@ -78,7 +79,7 @@ export default function Notifications() {
       method: "POST",
       headers: { Authorization: token },
     })
-      .then(() => fetchNotifications(token))
+      .then(() => fetchNotifications(token, activeCourse))
       .catch((err) => console.error("Error marking read:", err));
   };
 
@@ -90,7 +91,7 @@ export default function Notifications() {
       method: "DELETE",
       headers: { Authorization: token },
     })
-      .then(() => fetchNotifications(token))
+      .then(() => fetchNotifications(token, activeCourse))
       .catch((err) => console.error("Error dismissing notification:", err));
   };
 

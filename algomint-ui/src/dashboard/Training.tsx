@@ -31,14 +31,14 @@ const typeColor: Record<string, string> = {
   assignment: "text-yellow-400",
 };
 
-export default function Training() {
+export default function Training({ activeCourse }: { activeCourse: string }) {
   const [modules, setModules] = useState<Module[]>([]);
-  const [openModule, setOpenModule] = useState<number | null>(3);
+  const [openModule, setOpenModule] = useState<number | null>(null);
   const [activeTab, setActiveTab] = useState<"modules" | "downloads">("modules");
   const [loading, setLoading] = useState(true);
 
-  const fetchModules = (token: string) => {
-    fetch("http://localhost:5000/dashboard/training", {
+  const fetchModules = (token: string, course: string) => {
+    fetch(`http://localhost:5000/dashboard/training?course=${course}`, {
       headers: { Authorization: token },
     })
       .then((r) => r.json())
@@ -56,12 +56,13 @@ export default function Training() {
 
   useEffect(() => {
     const token = localStorage.getItem("token");
-    if (!token) {
+    if (!token || !activeCourse) {
       setLoading(false);
       return;
     }
-    fetchModules(token);
-  }, []);
+    setLoading(true);
+    fetchModules(token, activeCourse);
+  }, [activeCourse]);
 
   const toggleLesson = (lessonId: number) => {
     const token = localStorage.getItem("token");
@@ -73,10 +74,10 @@ export default function Training() {
         "Content-Type": "application/json",
         Authorization: token,
       },
-      body: JSON.stringify({ lessonId }),
+      body: JSON.stringify({ lessonId, courseSlug: activeCourse }),
     })
       .then(() => {
-        fetchModules(token);
+        fetchModules(token, activeCourse);
       })
       .catch((err) => console.error("Error toggling lesson completion:", err));
   };

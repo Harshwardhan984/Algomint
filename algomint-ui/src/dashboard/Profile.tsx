@@ -1,29 +1,38 @@
 import { useState, useEffect } from "react";
+import ProfileCompletionModal from "./ProfileCompletionModal";
 
 interface ProfileData {
   name: string;
   email: string;
   phone: string;
-  course: string;
+  courses: string[];
   batch: string;
   college: string;
   github: string;
   linkedin: string;
   bio: string;
   skills: string[];
+  dob: string;
+  yearOfStudy: string;
+  branch: string;
+  profilePhotoUrl: string;
 }
 
 const initial: ProfileData = {
   name: "Rahul Sharma",
   email: "rahul.sharma@algomint.in",
   phone: "+91 98765 43210",
-  course: "Full Stack Java Development",
+  courses: [],
   batch: "Batch 2025 — July",
   college: "Pune Institute of Computer Technology",
   github: "github.com/rahulsharma",
   linkedin: "linkedin.com/in/rahulsharma",
   bio: "Passionate Java developer working on building scalable REST APIs and microservices. Currently interning at AlgoMint Technologies.",
   skills: ["Java", "Spring Boot", "REST APIs", "SQL", "Git", "React"],
+  dob: "",
+  yearOfStudy: "",
+  branch: "",
+  profilePhotoUrl: "",
 };
 
 interface SavedResume {
@@ -41,43 +50,70 @@ export default function Profile() {
   const [saved, setSaved] = useState(false);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
+  // Profile Completion logic
+  const [showModal, setShowModal] = useState(false);
+  const [completionPercentage, setCompletionPercentage] = useState(100);
+
+  const fetchProfileAndStatus = () => {
     const token = localStorage.getItem("token");
     if (!token) {
       setLoading(false);
       return;
     }
 
-    fetch("http://localhost:5000/dashboard/profile", {
-      headers: { Authorization: token },
-    })
-      .then((res) => res.json())
-      .then((data) => {
-        if (data) {
+    Promise.all([
+      fetch("http://localhost:5000/dashboard/profile", { headers: { Authorization: token } }),
+      fetch("http://localhost:5000/api/user/profile/completion-status", { headers: { Authorization: token } })
+    ])
+      .then(async ([profileRes, statusRes]) => {
+        const profileData = await profileRes.json();
+        const statusData = await statusRes.json();
+
+        if (profileData) {
           const profileInfo = {
-            name: data.name || "",
-            email: data.email || "",
-            phone: data.phone || "",
-            course: data.course || "",
-            batch: data.batch || "",
-            college: data.college || "",
-            github: data.github || "",
-            linkedin: data.linkedin || "",
-            bio: data.bio || "",
-            skills: data.skills || [],
+            name: profileData.name || "",
+            email: profileData.email || "",
+            phone: profileData.phone || "",
+            courses: profileData.courses || [],
+            batch: profileData.batch || "",
+            college: profileData.college || "",
+            github: profileData.github || "",
+            linkedin: profileData.linkedin || "",
+            bio: profileData.bio || "",
+            skills: profileData.skills || [],
+            dob: profileData.dob || "",
+            yearOfStudy: profileData.yearOfStudy || "",
+            branch: profileData.branch || "",
+            profilePhotoUrl: profileData.profilePhotoUrl || "",
           };
           setProfile(profileInfo);
           setDraft(profileInfo);
-          if (data.resumeBase64 && data.resumeName) {
-            setSavedResume({ name: data.resumeName, base64: data.resumeBase64 });
+          if (profileData.resumeBase64 && profileData.resumeName) {
+            setSavedResume({ name: profileData.resumeName, base64: profileData.resumeBase64 });
           }
         }
+
+        if (statusData) {
+          const totalFields = 9;
+          const missingCount = statusData.missingFields ? statusData.missingFields.length : 0;
+          const percentage = Math.round(((totalFields - missingCount) / totalFields) * 100);
+          setCompletionPercentage(percentage);
+
+          if (!statusData.isComplete) {
+            setShowModal(true);
+          }
+        }
+
         setLoading(false);
       })
       .catch((err) => {
         console.error("Error loading profile:", err);
         setLoading(false);
       });
+  };
+
+  useEffect(() => {
+    fetchProfileAndStatus();
   }, []);
 
   const toBase64 = (file: File): Promise<string> =>
@@ -125,13 +161,17 @@ export default function Profile() {
             name: data.name || "",
             email: data.email || "",
             phone: data.phone || "",
-            course: data.course || "",
+            courses: data.courses || [],
             batch: data.batch || "",
             college: data.college || "",
             github: data.github || "",
             linkedin: data.linkedin || "",
             bio: data.bio || "",
             skills: data.skills || [],
+            dob: data.dob || "",
+            yearOfStudy: data.yearOfStudy || "",
+            branch: data.branch || "",
+            profilePhotoUrl: data.profilePhotoUrl || "",
           };
           setProfile(updatedProfile);
           setDraft(updatedProfile);
@@ -207,6 +247,29 @@ export default function Profile() {
 
   return (
     <div className="space-y-6">
+      
+      {/* Profile Completion Bar */}
+      {completionPercentage < 100 && (
+        <div className="bg-slate-800/60 border border-slate-700 rounded-xl p-4">
+          <div className="flex justify-between text-sm mb-2">
+            <span className="text-white font-medium">Profile Completion</span>
+            <span className="text-accent">{completionPercentage}%</span>
+          </div>
+          <div className="w-full bg-slate-900 rounded-full h-2">
+            <div 
+              className="bg-accent h-2 rounded-full transition-all duration-300"
+              style={{ width: `${completionPercentage}%` }}
+            />
+          </div>
+          <button 
+            onClick={() => setShowModal(true)}
+            className="mt-3 text-xs text-accent hover:underline"
+          >
+            Complete your profile now to get full access
+          </button>
+        </div>
+      )}
+
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
@@ -249,14 +312,27 @@ export default function Profile() {
       <div className="bg-slate-800/60 border border-slate-700 rounded-xl p-5">
         <div className="flex items-center gap-5 flex-wrap">
           <div className="relative">
-            <div className="w-20 h-20 rounded-full bg-indigo-600/30 border-2 border-indigo-500/40 flex items-center justify-center text-3xl font-bold text-indigo-300">
-              {initials}
-            </div>
+            {profile.profilePhotoUrl ? (
+              <img src={profile.profilePhotoUrl} alt="Profile" className="w-20 h-20 rounded-full object-cover border-2 border-indigo-500/40" />
+            ) : (
+              <div className="w-20 h-20 rounded-full bg-indigo-600/30 border-2 border-indigo-500/40 flex items-center justify-center text-3xl font-bold text-indigo-300">
+                {initials}
+              </div>
+            )}
           </div>
           <div>
             <p className="text-white font-bold text-xl">{profile.name}</p>
-            <p className="text-slate-400 text-sm">{profile.course}</p>
-            <p className="text-slate-500 text-xs mt-0.5">{profile.batch}</p>
+            <p className="text-slate-400 text-sm">{profile.college}</p>
+            {profile.courses && profile.courses.length > 0 && (
+              <div className="flex flex-wrap gap-2 mt-2">
+                {profile.courses.map((c) => (
+                  <span key={c} className="bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 px-2 py-0.5 rounded text-xs font-medium">
+                    {c}
+                  </span>
+                ))}
+              </div>
+            )}
+            <p className="text-slate-500 text-xs mt-1.5">{profile.batch}</p>
           </div>
         </div>
       </div>
@@ -374,6 +450,17 @@ export default function Profile() {
           </label>
         )}
       </div>
+
+      <ProfileCompletionModal
+        isOpen={showModal}
+        isDismissible={true} // In Situation B, it is dismissible
+        initialData={profile}
+        onClose={() => setShowModal(false)}
+        onComplete={() => {
+          setShowModal(false);
+          fetchProfileAndStatus();
+        }}
+      />
     </div>
   );
 }

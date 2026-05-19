@@ -19,17 +19,18 @@ const achievements = [
   { icon: "📚", title: "Bookworm", desc: "Downloaded all study materials", earned: false },
 ];
 
-export default function Certificates() {
+export default function Certificates({ activeCourse }: { activeCourse: string }) {
   const [modules, setModules] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const token = localStorage.getItem("token");
-    if (!token) {
+    if (!token || !activeCourse) {
       setLoading(false);
       return;
     }
-    fetch("http://localhost:5000/dashboard/training", {
+    setLoading(true);
+    fetch(`http://localhost:5000/dashboard/training?course=${activeCourse}`, {
       headers: { Authorization: token },
     })
       .then((r) => r.json())
@@ -43,7 +44,7 @@ export default function Certificates() {
         console.error("Error loading certificates:", err);
         setLoading(false);
       });
-  }, []);
+  }, [activeCourse]);
 
   if (loading) {
     return (

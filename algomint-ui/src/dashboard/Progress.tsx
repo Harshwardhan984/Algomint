@@ -34,21 +34,21 @@ interface Stats {
 
 const maxHours = Math.max(...weeklyHours.map((d) => d.hours));
 
-export default function Progress() {
+export default function Progress({ activeCourse }: { activeCourse: string }) {
   const [modules, setModules] = useState<Module[]>([]);
   const [stats, setStats] = useState<Stats | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const token = localStorage.getItem("token");
-    if (!token) {
+    if (!token || !activeCourse) {
       setLoading(false);
       return;
     }
-
+    setLoading(true);
     Promise.all([
-      fetch("http://localhost:5000/dashboard/stats", { headers: { Authorization: token } }).then((r) => r.json()),
-      fetch("http://localhost:5000/dashboard/training", { headers: { Authorization: token } }).then((r) => r.json()),
+      fetch(`http://localhost:5000/dashboard/stats?course=${activeCourse}`, { headers: { Authorization: token } }).then((r) => r.json()),
+      fetch(`http://localhost:5000/dashboard/training?course=${activeCourse}`, { headers: { Authorization: token } }).then((r) => r.json()),
     ])
       .then(([statsData, trainingData]) => {
         if (statsData) setStats(statsData);
@@ -59,7 +59,7 @@ export default function Progress() {
         console.error("Error loading progress analytics:", err);
         setLoading(false);
       });
-  }, []);
+  }, [activeCourse]);
 
   if (loading) {
     return (

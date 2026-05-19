@@ -27,6 +27,7 @@ import trainerImage from '../picture.png';
 import payQR from '../pay.jpeg';
 import AuthPage from "./AuthPage";
 import Dashboard from "./dashboard/Dashboard";
+import UserProfileModal from "./UserProfileModal";
 
 // Google Form URL for payment confirmation — filled by student after UPI payment
 const PAYMENT_FORM_URL = 'https://docs.google.com/forms/d/e/1FAIpQLScf2MkzTPxqrql7M_o3nCecbKMDof1js2SeFAGthc17DiySEw/viewform?usp=publish-editor';
@@ -61,6 +62,7 @@ const App: FC = () => {
   const [authOpen, setAuthOpen] = useState(false);
   const [paymentData, setPaymentData] = useState<EnrollData | null>(null);
   const [showDashboard, setShowDashboard] = useState(false);
+  const [showUserProfile, setShowUserProfile] = useState(false);
   const [testNudge, setTestNudge] = useState(false);
 
   // Derive user name from token payload (stored as name in localStorage on login)
@@ -107,10 +109,18 @@ const App: FC = () => {
       <MainApp
         isLoggedIn={isLoggedIn}
         userName={userName}
+        userEmail={userEmail}
         onLogout={handleLogout}
         onOpenAuth={() => setAuthOpen(true)}
         onOpenDashboard={() => setShowDashboard(true)}
+        onOpenUserProfile={() => setShowUserProfile(true)}
         onProceedToPayment={setPaymentData}
+      />
+      <UserProfileModal
+        open={showUserProfile}
+        onClose={() => setShowUserProfile(false)}
+        userName={userName}
+        userEmail={userEmail}
       />
       {authOpen && (
         <AuthPage setIsLoggedIn={handleLogin} onClose={() => setAuthOpen(false)} />
@@ -137,15 +147,17 @@ const App: FC = () => {
 interface MainAppProps {
   isLoggedIn: boolean;
   userName: string;
+  userEmail: string;
   onLogout: () => void;
   onOpenAuth: () => void;
   onOpenDashboard: () => void;
+  onOpenUserProfile: () => void;
   onProceedToPayment: (d: EnrollData) => void;
 }
 
-const MainApp: FC<MainAppProps> = ({ isLoggedIn, userName, onLogout, onOpenAuth, onOpenDashboard, onProceedToPayment }) => (
+const MainApp: FC<MainAppProps> = ({ isLoggedIn, userName, userEmail: _userEmail, onLogout, onOpenAuth, onOpenDashboard, onOpenUserProfile, onProceedToPayment }) => (
   <div className="min-h-screen bg-gray-900 text-white">
-    <Navbar isLoggedIn={isLoggedIn} userName={userName} onLogout={onLogout} onOpenAuth={onOpenAuth} onOpenDashboard={onOpenDashboard} />
+    <Navbar isLoggedIn={isLoggedIn} userName={userName} onLogout={onLogout} onOpenAuth={onOpenAuth} onOpenDashboard={onOpenDashboard} onOpenUserProfile={onOpenUserProfile} />
     <main>
       <Hero />
       <Courses />
@@ -169,9 +181,10 @@ interface NavbarProps {
   onLogout: () => void;
   onOpenAuth: () => void;
   onOpenDashboard: () => void;
+  onOpenUserProfile: () => void;
 }
 
-const Navbar: FC<NavbarProps> = ({ isLoggedIn, userName, onLogout, onOpenAuth, onOpenDashboard }) => {
+const Navbar: FC<NavbarProps> = ({ isLoggedIn, userName, onLogout, onOpenAuth, onOpenDashboard, onOpenUserProfile }) => {
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
@@ -288,10 +301,10 @@ const Navbar: FC<NavbarProps> = ({ isLoggedIn, userName, onLogout, onOpenAuth, o
                     Dashboard
                   </button>
 
-                  {/* Profile link (goes to dashboard profile tab) */}
+                  {/* Profile link — opens standalone user profile modal */}
                   <button
                     type="button"
-                    onClick={() => { setDropdownOpen(false); onOpenDashboard(); }}
+                    onClick={() => { setDropdownOpen(false); onOpenUserProfile(); }}
                     className="flex w-full items-center gap-2.5 px-4 py-2.5 text-sm text-gray-300 transition-colors hover:bg-gray-700 hover:text-white"
                   >
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

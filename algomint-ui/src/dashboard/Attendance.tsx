@@ -14,12 +14,12 @@ const statusStyle: Record<string, { label: string; color: string; bg: string }> 
   late: { label: "Late", color: "text-yellow-400", bg: "bg-yellow-400/10" },
 };
 
-export default function Attendance() {
+export default function Attendance({ activeCourse }: { activeCourse: string }) {
   const [records, setRecords] = useState<AttendanceRecord[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const fetchAttendance = (token: string) => {
-    fetch("http://localhost:5000/dashboard/attendance", {
+  const fetchAttendance = (token: string, course: string) => {
+    fetch(`http://localhost:5000/dashboard/attendance?course=${course}`, {
       headers: { Authorization: token },
     })
       .then((res) => res.json())
@@ -37,12 +37,13 @@ export default function Attendance() {
 
   useEffect(() => {
     const token = localStorage.getItem("token");
-    if (!token) {
+    if (!token || !activeCourse) {
       setLoading(false);
       return;
     }
-    fetchAttendance(token);
-  }, []);
+    setLoading(true);
+    fetchAttendance(token, activeCourse);
+  }, [activeCourse]);
 
   const markAttendance = () => {
     const token = localStorage.getItem("token");
@@ -51,13 +52,15 @@ export default function Attendance() {
     fetch("http://localhost:5000/dashboard/attendance/mark", {
       method: "POST",
       headers: {
+        "Content-Type": "application/json",
         Authorization: token,
       },
+      body: JSON.stringify({ courseSlug: activeCourse }),
     })
       .then((res) => res.json())
       .then((data) => {
         if (data.record) {
-          fetchAttendance(token);
+          fetchAttendance(token, activeCourse);
         } else if (data.error) {
           alert(data.error);
         }
@@ -80,7 +83,7 @@ export default function Attendance() {
   const present = records.filter((r) => r.status === "present").length;
   const late = records.filter((r) => r.status === "late").length;
   const absent = records.filter((r) => r.status === "absent").length;
-  const percentage = total > 0 ? Math.round(((present + late) / total) * 100) : 100;
+  const percentage = total > 0 ? Math.round(((present + late) / total) * 100) : 0;
 
   const today = new Date().toLocaleDateString("en-US", {
     weekday: "long",

@@ -20,15 +20,15 @@ const statusConfig: Record<TaskStatus, { label: string; color: string; bg: strin
   rejected: { label: "Rejected", color: "text-red-400", bg: "bg-red-400/10" },
 };
 
-export default function Assignments() {
+export default function Assignments({ activeCourse }: { activeCourse: string }) {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [filter, setFilter] = useState<TaskStatus | "all">("all");
   const [selected, setSelected] = useState<Task | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const fetchTasks = (token: string) => {
-    fetch("http://localhost:5000/dashboard/assignments", {
+  const fetchTasks = (token: string, course: string) => {
+    fetch(`http://localhost:5000/dashboard/assignments?course=${course}`, {
       headers: { Authorization: token },
     })
       .then((res) => res.json())
@@ -46,12 +46,13 @@ export default function Assignments() {
 
   useEffect(() => {
     const token = localStorage.getItem("token");
-    if (!token) {
+    if (!token || !activeCourse) {
       setLoading(false);
       return;
     }
-    fetchTasks(token);
-  }, []);
+    setLoading(true);
+    fetchTasks(token, activeCourse);
+  }, [activeCourse]);
 
   const toBase64 = (file: File): Promise<string> =>
     new Promise((resolve, reject) => {
@@ -77,6 +78,7 @@ export default function Assignments() {
         },
         body: JSON.stringify({
           assignmentId: selected.assignmentId,
+          courseSlug: activeCourse,
           submissionFile: base64Str,
           submissionFileName: file.name,
         }),
@@ -84,7 +86,7 @@ export default function Assignments() {
 
       const data = await res.json();
       if (data.assignment) {
-        fetchTasks(token);
+        fetchTasks(token, activeCourse);
         setSelected(null);
         setFile(null);
         alert("Assignment submitted successfully!");

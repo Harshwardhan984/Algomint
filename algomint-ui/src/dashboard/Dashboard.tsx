@@ -3,10 +3,10 @@
  *
  * Renders a fixed sidebar on desktop (collapsible on mobile) and
  * a content area that swaps between sub-pages based on activeSection state.
- * Theme matches the main site: gray-900 background, amber accent (#f59e0b).
+ * Header shows clickable course pills — clicking one switches the active course dashboard.
  */
 
-import { useState, type FC } from 'react';
+import { useState, useEffect, type FC } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import DashboardHome from './DashboardHome';
 import Training from './Training';
@@ -18,6 +18,7 @@ import Assessments from './Assessments';
 import Certificates from './Certificates';
 import Profile from './Profile';
 import Notifications from './Notifications';
+import ProfileCompletionModal from './ProfileCompletionModal';
 
 interface DashboardProps {
   userName: string;
@@ -43,6 +44,13 @@ interface NavItem {
   label: string;
   icon: React.ReactNode;
 }
+
+const COURSE_META: Record<string, { title: string; icon: string }> = {
+  'python': { title: 'Python Programming', icon: '🐍' },
+  'full-stack': { title: 'Full Stack Web Dev', icon: '⚡' },
+  'dsa-cpp': { title: 'DSA with C++', icon: '🧮' },
+  'java': { title: 'Java Development', icon: '☕' },
+};
 
 // ─── Sidebar nav items ────────────────────────────────────────────────────────
 const navItems: NavItem[] = [
@@ -145,6 +153,58 @@ const navItems: NavItem[] = [
 const Dashboard: FC<DashboardProps> = ({ userName, userEmail, onLogout, onBackToHome }) => {
   const [activeSection, setActiveSection] = useState<Section>('home');
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [userCourses, setUserCourses] = useState<string[]>([]);
+  const [activeCourse, setActiveCourse] = useState<string>('');
+  const [profileLoading, setProfileLoading] = useState(true);
+
+  // Profile Modal State
+  const [showProfileModal, setShowProfileModal] = useState(false);
+  const [isProfileModalDismissible, setIsProfileModalDismissible] = useState(false);
+  const [profileInitialData, setProfileInitialData] = useState<any>(null);
+
+  // Fetch profile to get enrolled courses and check completion status
+  useEffect(() => {
+    const token = localStorage.getItem('token');
+    if (!token) { setProfileLoading(false); return; }
+
+    // Check completion status for auto-popup
+    fetch('http://localhost:5000/api/user/profile/completion-status', {
+      headers: { Authorization: token },
+    })
+      .then((r) => r.json())
+      .then((statusData) => {
+        if (!statusData.isComplete) {
+          let shouldShow = true;
+          if (statusData.skippedAt) {
+            const skipDate = new Date(statusData.skippedAt);
+            const now = new Date();
+            const daysSinceSkip = (now.getTime() - skipDate.getTime()) / (1000 * 3600 * 24);
+            if (daysSinceSkip < 3) {
+              shouldShow = false;
+            }
+          }
+          if (shouldShow) {
+            setShowProfileModal(true);
+            setIsProfileModalDismissible(false);
+          }
+        }
+      })
+      .catch((err) => console.error('Error fetching completion status:', err));
+
+    fetch('http://localhost:5000/dashboard/profile', {
+      headers: { Authorization: token },
+    })
+      .then((r) => r.json())
+      .then((data) => {
+        if (data && data.courses && data.courses.length > 0) {
+          setUserCourses(data.courses);
+          setActiveCourse(data.courses[0]);
+        }
+        setProfileInitialData(data);
+        setProfileLoading(false);
+      })
+      .catch(() => setProfileLoading(false));
+  }, []);
 
   // Get initials for avatar
   const initials = userName
@@ -156,22 +216,38 @@ const Dashboard: FC<DashboardProps> = ({ userName, userEmail, onLogout, onBackTo
 
   const navigate = (section: Section) => {
     setActiveSection(section);
-    setSidebarOpen(false); // close mobile sidebar on nav
+    setSidebarOpen(false);
   };
 
   const renderContent = () => {
+    if (profileLoading) {
+      return (
+        <div className="flex items-center justify-center h-64">
+          <div className="w-8 h-8 border-4 border-accent border-t-transparent rounded-full animate-spin" />
+        </div>
+      );
+    }
+    if (userCourses.length === 0) {
+      return (
+        <div className="flex flex-col items-center justify-center h-64 gap-4">
+          <span className="text-5xl">📋</span>
+          <p className="text-white font-semibold text-lg">No courses found</p>
+          <p className="text-gray-400 text-sm">Please complete your profile setup first.</p>
+        </div>
+      );
+    }
     switch (activeSection) {
-      case 'home':        return <DashboardHome userName={userName} onNavigate={navigate} />;
-      case 'training':    return <Training />;
-      case 'assignments': return <Assignments />;
-      case 'attendance':  return <Attendance />;
-      case 'project':     return <Project />;
-      case 'progress':    return <Progress />;
-      case 'assessments': return <Assessments />;
-      case 'certificates':return <Certificates />;
+      case 'home':        return <DashboardHome userName={userName} onNavigate={navigate} activeCourse={activeCourse} userCourses={userCourses} onSelectCourse={setActiveCourse} />;
+      case 'training':    return <Training activeCourse={activeCourse} />;
+      case 'assignments': return <Assignments activeCourse={activeCourse} />;
+      case 'attendance':  return <Attendance activeCourse={activeCourse} />;
+      case 'project':     return <Project activeCourse={activeCourse} />;
+      case 'progress':    return <Progress activeCourse={activeCourse} />;
+      case 'assessments': return <Assessments activeCourse={activeCourse} />;
+      case 'certificates':return <Certificates activeCourse={activeCourse} />;
       case 'profile':     return <Profile />;
-      case 'notifications': return <Notifications />;
-      default:            return <DashboardHome userName={userName} onNavigate={navigate} />;
+      case 'notifications': return <Notifications activeCourse={activeCourse} />;
+      default:            return <DashboardHome userName={userName} onNavigate={navigate} activeCourse={activeCourse} />;
     }
   };
 
@@ -268,7 +344,7 @@ const Dashboard: FC<DashboardProps> = ({ userName, userEmail, onLogout, onBackTo
 
         {/* Top bar */}
         <header className="sticky top-0 z-20 flex items-center justify-between border-b border-gray-700 bg-gray-900 px-4 py-3.5 md:px-6">
-          {/* Mobile: hamburger + section title */}
+          {/* Left: hamburger + section title */}
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -284,8 +360,50 @@ const Dashboard: FC<DashboardProps> = ({ userName, userEmail, onLogout, onBackTo
             </p>
           </div>
 
-          {/* Right side: back to home + notification bell */}
+          {/* Center: Course selector pills */}
+          {userCourses.length > 0 && (
+            <div className="hidden sm:flex items-center gap-1.5">
+              {userCourses.map((slug) => {
+                const meta = COURSE_META[slug] || { title: slug, icon: '📚' };
+                const isActive = activeCourse === slug;
+                return (
+                  <button
+                    key={slug}
+                    type="button"
+                    onClick={() => setActiveCourse(slug)}
+                    className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-all duration-150 ${
+                      isActive
+                        ? 'bg-accent/20 text-accent border border-accent/40'
+                        : 'bg-gray-800 text-gray-400 border border-gray-700 hover:border-gray-600 hover:text-gray-300'
+                    }`}
+                  >
+                    <span className="text-sm">{meta.icon}</span>
+                    <span className="hidden lg:inline">{meta.title}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Right side: notification bell + back */}
           <div className="flex items-center gap-2">
+            {/* Mobile course selector dropdown */}
+            {userCourses.length > 1 && (
+              <select
+                value={activeCourse}
+                onChange={(e) => setActiveCourse(e.target.value)}
+                className="sm:hidden rounded-lg border border-gray-700 bg-gray-800 px-2 py-1.5 text-xs text-gray-300 outline-none"
+              >
+                {userCourses.map((slug) => {
+                  const meta = COURSE_META[slug] || { title: slug, icon: '📚' };
+                  return (
+                    <option key={slug} value={slug}>
+                      {meta.icon} {meta.title}
+                    </option>
+                  );
+                })}
+              </select>
+            )}
             <button
               type="button"
               onClick={() => navigate('notifications')}
@@ -309,7 +427,7 @@ const Dashboard: FC<DashboardProps> = ({ userName, userEmail, onLogout, onBackTo
         <main className="flex-1 overflow-y-auto p-4 md:p-6">
           <AnimatePresence mode="wait">
             <motion.div
-              key={activeSection}
+              key={activeSection + activeCourse}
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -4 }}
@@ -320,6 +438,17 @@ const Dashboard: FC<DashboardProps> = ({ userName, userEmail, onLogout, onBackTo
           </AnimatePresence>
         </main>
       </div>
+
+      <ProfileCompletionModal
+        isOpen={showProfileModal}
+        isDismissible={isProfileModalDismissible}
+        initialData={profileInitialData || {}}
+        onClose={() => setShowProfileModal(false)}
+        onComplete={() => {
+          setShowProfileModal(false);
+          // Optional: re-fetch profile data or show a toast
+        }}
+      />
     </div>
   );
 };
