@@ -63,7 +63,6 @@ const App: FC = () => {
   const [paymentData, setPaymentData] = useState<EnrollData | null>(null);
   const [showDashboard, setShowDashboard] = useState(false);
   const [showUserProfile, setShowUserProfile] = useState(false);
-  const [testNudge, setTestNudge] = useState(false);
 
   // Derive user name from token payload (stored as name in localStorage on login)
   const userName = localStorage.getItem("algomint_user_name") || "Student";
@@ -128,17 +127,7 @@ const App: FC = () => {
       <SignupNudge
         isLoggedIn={isLoggedIn}
         onOpenAuth={() => setAuthOpen(true)}
-        forceVisible={testNudge}
-        onForceClose={() => setTestNudge(false)}
       />
-      {/* TEST BUTTON — remove when done */}
-      <button
-        type="button"
-        onClick={() => setTestNudge(true)}
-        className="fixed bottom-4 right-4 z-40 rounded-lg bg-gray-700 px-3 py-2 text-xs text-white opacity-60 hover:opacity-100"
-      >
-        Test Popup
-      </button>
     </>
   );
 };
@@ -790,12 +779,13 @@ const Pricing: FC = () => {
     {
       name: 'Double Course', price: '₹1,999', courses: 2,
       features: ['Any 2 courses', 'Live daily sessions', 'Both course projects', 'Resume prep', 'Internship guidance', 'Priority support'],
-      highlight: true,
+      highlight: false,
     },
     {
       name: 'Full Program', price: '₹2,999', courses: 3,
       features: ['All 3 courses', 'Live daily sessions', 'All projects', 'Resume prep', 'Internship guidance', 'Priority support', 'Mock interviews'],
-      highlight: false,
+      highlight: true,
+      highlightText: 'All 3 Courses',
     },
   ];
 
@@ -817,7 +807,7 @@ const Pricing: FC = () => {
             >
               {t.highlight && (
                 <span className="mb-3 self-start rounded-md border border-accent/40 bg-accent/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-accent">
-                  Best Value
+                  {t.highlightText}
                 </span>
               )}
               <p className="text-sm font-semibold text-gray-300">{t.name}</p>
@@ -969,6 +959,9 @@ const Enroll: FC<EnrollProps> = ({ isLoggedIn, onOpenAuth, onProceedToPayment })
               onChange={(e) => setForm({ ...form, phone: e.target.value })}
             />
             {errors.phone && <p className="mt-1 text-xs text-red-400">{errors.phone}</p>}
+            <p className="mt-1.5 text-xs text-red-400/90 font-medium">
+              * Please enter your correct phone number as this will be used for communication purposes.
+            </p>
           </div>
 
           {/* Courses */}
@@ -1225,7 +1218,7 @@ const PaymentPage: FC<PaymentPageProps> = ({ data, isLoggedIn, onBack }) => {
             <img
               src={payQR}
               alt="UPI QR Code"
-              className={`h-56 w-56 rounded-lg transition-all duration-300 ${showQR ? '' : 'blur-md'}`}
+              className={`w-full max-w-[320px] aspect-[642/746] rounded-lg object-contain transition-all duration-300 ${showQR ? '' : 'blur-md'}`}
             />
             {!showQR && (
               <button
