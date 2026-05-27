@@ -655,21 +655,20 @@ app.get('/api/user/profile/completion-status', authMiddleware, async (req, res) 
   try {
     const profile = await UserProfile.findOne({ userId });
     
-    // If profile doesn't exist, all required fields are missing
+    // If profile doesn't exist, all required fields are missing.
+    // Note: profilePhotoUrl and bio are omitted here as they are now optional.
     if (!profile) {
       return res.json({
         isComplete: false,
-        missingFields: ['name', 'phone', 'dob', 'college', 'yearOfStudy', 'branch', 'profilePhotoUrl', 'bio', 'skills'],
+        missingFields: ['name', 'phone', 'dob', 'college', 'yearOfStudy', 'branch', 'skills'],
         skippedAt: null
       });
     }
 
-    const requiredFields = ['name', 'phone', 'dob', 'college', 'yearOfStudy', 'branch', 'profilePhotoUrl', 'bio'];
+    // Required profile checklist fields (excluding bio and profilePhotoUrl)
+    const requiredFields = ['name', 'phone', 'dob', 'college', 'yearOfStudy', 'branch'];
     const missingFields = requiredFields.filter(field => {
       const val = profile[field];
-      if (field === 'bio') {
-        return !val || val.length < 30; // Bio must be minimum 30 chars
-      }
       return !val || val.trim() === '';
     });
 
@@ -721,6 +720,25 @@ app.patch('/api/user/profile', authMiddleware, async (req, res) => {
   } catch (err) {
     console.error('Profile update error:', err);
     res.status(500).json({ error: "Failed to save profile step" });
+  }
+});
+
+// GET USER PAYMENT STATUS: Checks latest enrollment transaction details to verify portal access status
+app.get('/api/user/payment-status', authMiddleware, async (req, res) => {
+  const userId = req.user.id;
+  try {
+    const user = await User.findById(userId);
+    if (!user) return res.status(404).json({ error: "User not found" });
+
+    const enrollment = await Enrollment.findOne({ email: user.email }).sort({ createdAt: -1 });
+    if (!enrollment) {
+      return res.json({ paymentStatus: "none" });
+    }
+
+    res.json({ paymentStatus: enrollment.paymentStatus || "pending" });
+  } catch (err) {
+    console.error("Payment status error:", err);
+    res.status(500).json({ error: "Failed to fetch payment status" });
   }
 });
 

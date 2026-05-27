@@ -235,7 +235,8 @@ const ProfileCompletionModal: FC<ProfileCompletionModalProps> = ({
                   <h3 className="text-lg font-semibold text-white mb-4">Profile Photo & Bio</h3>
                   <div className="space-y-4">
                     <div>
-                      <label className="block text-sm text-gray-400 mb-1">Profile Photo</label>
+                      {/* OPTIONAL FIELD: Label marked with (optional) bracket */}
+                      <label className="block text-sm text-gray-400 mb-1">Profile Photo (optional)</label>
                       <div className="flex items-center gap-4">
                         <div className="w-16 h-16 rounded-full bg-gray-800 border border-gray-700 overflow-hidden flex items-center justify-center">
                           {profilePhotoUrl ? (
@@ -248,10 +249,11 @@ const ProfileCompletionModal: FC<ProfileCompletionModalProps> = ({
                       </div>
                     </div>
                     <div>
-                      <label className="block text-sm text-gray-400 mb-1">Short Bio (min 30 chars)</label>
+                      {/* OPTIONAL FIELD: Bio section labeled as optional but retains min 30 chars warning if typed */}
+                      <label className="block text-sm text-gray-400 mb-1">About Yourself (min 30 chars) (optional)</label>
                       <textarea value={bio} onChange={e => setBio(e.target.value)} rows={3} className="w-full bg-gray-800 border border-gray-700 rounded-lg p-2.5 text-white" placeholder="Tell us a bit about yourself..." />
-                      <p className={`text-xs mt-1 ${bio.length >= 30 ? 'text-green-400' : 'text-gray-500'}`}>
-                        {bio.length}/30 characters minimum
+                      <p className={`text-xs mt-1 ${bio.length === 0 ? 'text-gray-500' : bio.length >= 30 ? 'text-green-400' : 'text-red-400'}`}>
+                        {bio.length > 0 ? `${bio.length}/30 characters minimum` : 'Leave blank if you wish to skip'}
                       </p>
                     </div>
                   </div>
@@ -259,7 +261,8 @@ const ProfileCompletionModal: FC<ProfileCompletionModalProps> = ({
                     <button onClick={() => setStep(2)} className="px-4 py-2 text-sm text-gray-400 hover:text-white">Back</button>
                     <button 
                       onClick={() => handleSaveStep({ profilePhotoUrl, bio }, 4)}
-                      disabled={loading || !profilePhotoUrl || bio.length < 30}
+                      /* NEXT TOGGLE LOGIC: Proceed if fields are left empty. If bio is typed, check for min 30 chars. */
+                      disabled={loading || (bio.length > 0 && bio.length < 30)}
                       className="px-6 py-2 bg-accent text-gray-900 font-semibold rounded-lg hover:bg-accent/90 disabled:opacity-50"
                     >
                       {loading ? 'Saving...' : 'Next'}

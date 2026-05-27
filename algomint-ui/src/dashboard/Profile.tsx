@@ -94,7 +94,8 @@ export default function Profile() {
         }
 
         if (statusData) {
-          const totalFields = 9;
+          // Changed totalFields from 9 to 7 because profilePhotoUrl and bio are now optional
+          const totalFields = 7;
           const missingCount = statusData.missingFields ? statusData.missingFields.length : 0;
           const percentage = Math.round(((totalFields - missingCount) / totalFields) * 100);
           setCompletionPercentage(percentage);

@@ -162,10 +162,25 @@ const Dashboard: FC<DashboardProps> = ({ userName, userEmail, onLogout, onBackTo
   const [isProfileModalDismissible, setIsProfileModalDismissible] = useState(false);
   const [profileInitialData, setProfileInitialData] = useState<any>(null);
 
+  // ACCESS CONTROL STATE: tracks if user has paid, verified, or is pending verification
+  const [paymentStatus, setPaymentStatus] = useState<'pending' | 'verified' | 'none' | null>(null);
+
   // Fetch profile to get enrolled courses and check completion status
   useEffect(() => {
     const token = localStorage.getItem('token');
     if (!token) { setProfileLoading(false); return; }
+
+    // Fetch user payment status on component mount to toggle dashboard lock
+    fetch('http://localhost:5000/api/user/payment-status', {
+      headers: { Authorization: token },
+    })
+      .then((r) => r.json())
+      .then((data) => {
+        if (data && data.paymentStatus) {
+          setPaymentStatus(data.paymentStatus);
+        }
+      })
+      .catch((err) => console.error('Error fetching payment status:', err));
 
     // Check completion status for auto-popup
     fetch('http://localhost:5000/api/user/profile/completion-status', {
@@ -250,6 +265,110 @@ const Dashboard: FC<DashboardProps> = ({ userName, userEmail, onLogout, onBackTo
       default:            return <DashboardHome userName={userName} onNavigate={navigate} activeCourse={activeCourse} />;
     }
   };
+
+  // FULL SCREEN LOADER: Display a spinner while user profile and payment status is being fetched from the backend
+  if (profileLoading || paymentStatus === null) {
+    return (
+      <div className="min-h-screen bg-gray-900 text-white flex items-center justify-center">
+        <div className="w-8 h-8 border-4 border-accent border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  // SECURITY/ACCESS GATE: If the payment has not been manually verified by the team, block access to the full dashboard.
+  // Instead, render a standalone page showing the user's payment state (either pending verification or unpaid).
+  if (paymentStatus !== 'verified') {
+    return (
+      <div className="min-h-screen bg-gray-900 text-white flex flex-col">
+        <header className="border-b border-gray-700 bg-gray-900">
+          <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-accent text-[10px] font-bold text-gray-900">
+                AM
+              </div>
+              <div>
+                <p className="text-xs font-semibold text-white">Algomint</p>
+                <p className="text-[10px] text-gray-500">Student Portal</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={onBackToHome}
+                className="rounded-lg border border-gray-700 px-3 py-1.5 text-xs text-gray-400 transition-colors hover:border-gray-600 hover:text-white"
+              >
+                ← Home
+              </button>
+              <button
+                type="button"
+                onClick={onLogout}
+                className="rounded-lg border border-gray-700 px-3 py-1.5 text-xs text-red-400 transition-colors hover:border-gray-600 hover:text-red-300"
+              >
+                Logout
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <main className="flex-1 flex items-center justify-center p-4">
+          {paymentStatus === 'pending' ? (
+            /* STATE A: User submitted receipt/screenshot, but admin verification is still pending */
+            <div className="card w-full max-w-md p-8 text-center space-y-5 shadow-2xl border-amber-500/30">
+              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-amber-950/40 text-amber-400 text-3xl animate-pulse">
+                ⏳
+              </div>
+              <div className="space-y-2">
+                <h2 className="text-xl font-bold text-white">Payment Verification in Progress</h2>
+                <p className="text-sm leading-relaxed text-gray-400">
+                  Your payment receipt has been successfully received and is currently being verified by our administration team. 
+                  Your student portal will be fully unlocked as soon as the transaction is manually confirmed.
+                </p>
+              </div>
+              <p className="text-xs text-gray-500">
+                This verification process usually takes a few hours. Thank you for your patience.
+              </p>
+              <button 
+                type="button" 
+                onClick={onBackToHome} 
+                className="btn-outline w-full py-2.5 text-sm"
+              >
+                Go back to Home
+              </button>
+            </div>
+          ) : (
+            /* STATE B: No payment record found for this user's email */
+            <div className="card w-full max-w-md p-8 text-center space-y-5 shadow-2xl border-red-500/30">
+              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-red-950/40 text-red-400 text-3xl">
+                ⚠️
+              </div>
+              <div className="space-y-2">
+                <h2 className="text-xl font-bold text-white">Payment Required</h2>
+                <p className="text-sm leading-relaxed text-gray-400">
+                  No active enrollment payment was found for your account. Please complete your registration payment to activate your account and unlock the student dashboard.
+                </p>
+              </div>
+              <div className="pt-2 flex flex-col gap-2">
+                <button 
+                  type="button" 
+                  onClick={onBackToHome} 
+                  className="btn-primary w-full py-2.5 text-sm"
+                >
+                  Proceed to Payment
+                </button>
+                <button 
+                  type="button" 
+                  onClick={onBackToHome} 
+                  className="btn-outline w-full py-2.5 text-sm"
+                >
+                  Back to Home
+                </button>
+              </div>
+            </div>
+          )}
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-screen bg-gray-900 text-white">
