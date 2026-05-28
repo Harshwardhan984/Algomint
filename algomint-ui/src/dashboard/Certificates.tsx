@@ -13,7 +13,7 @@ interface Certificate {
 const achievements = [
   { icon: "🔥", title: "12-Day Streak", desc: "Logged in 12 consecutive days", earned: true },
   { icon: "⚡", title: "Fast Learner", desc: "Completed Module 1 in record time", earned: true },
-  { icon: "💯", title: "Perfect Score", desc: "Scored 100% on Java Quiz", earned: true },
+  { icon: "💯", title: "Perfect Score", desc: "Scored 100% on a Module Quiz", earned: true },
   { icon: "🤝", title: "Team Player", desc: "Contributed to 5 project milestones", earned: false },
   { icon: "🧠", title: "Quiz Master", desc: "Passed 10 assessments", earned: false },
   { icon: "📚", title: "Bookworm", desc: "Downloaded all study materials", earned: false },
@@ -54,14 +54,6 @@ export default function Certificates({ activeCourse }: { activeCourse: string })
     );
   }
 
-  const getModuleStatus = (id: number): "earned" | "in-progress" | "locked" => {
-    const mod = modules.find((m) => m.id === id);
-    if (!mod) return "locked";
-    if (mod.status === "completed") return "earned";
-    if (mod.status === "in-progress") return "in-progress";
-    return "locked";
-  };
-
   const getModuleProgress = (id: number): number => {
     const mod = modules.find((m) => m.id === id);
     if (!mod) return 0;
@@ -69,52 +61,43 @@ export default function Certificates({ activeCourse }: { activeCourse: string })
     return mod.lessons.length > 0 ? Math.round((completed / mod.lessons.length) * 100) : 0;
   };
 
-  const certificates: Certificate[] = [
-    {
-      id: 1,
-      title: "Java Fundamentals",
+  const courseIcons: Record<string, string[]> = {
+    'python': ['🐍', '🤖', '📊', '🌐'],
+    'full-stack': ['🎨', '⚛️', '🟢', '🛢️'],
+    'dsa-cpp': ['🧮', '📈', '🌳', '🕸️'],
+  };
+
+  const dynamicCertificates: Certificate[] = modules.map((mod, index) => {
+    const icons = courseIcons[activeCourse] || ['📜', '📜', '📜', '📜'];
+    const icon = icons[index] || '📜';
+    
+    let earnedDate: string | null = null;
+    if (mod.status === 'completed') {
+      earnedDate = "Earned upon completion";
+    }
+
+    return {
+      id: mod.id,
+      title: `${mod.title} Certification`,
       issuer: "AlgoMint",
-      date: getModuleStatus(1) === "earned" ? "July 8, 2025" : null,
-      status: getModuleStatus(1),
-      progress: getModuleProgress(1),
-      icon: "☕",
-    },
-    {
-      id: 2,
-      title: "REST API Development",
-      issuer: "AlgoMint",
-      date: getModuleStatus(2) === "earned" ? "July 12, 2025" : null,
-      status: getModuleStatus(2),
-      progress: getModuleProgress(2),
-      icon: "🔌",
-    },
-    {
-      id: 3,
-      title: "Spring Boot Developer",
-      issuer: "AlgoMint",
-      date: getModuleStatus(3) === "earned" ? "July 18, 2025" : null,
-      status: getModuleStatus(3),
-      progress: getModuleProgress(3),
-      icon: "🌱",
-    },
-    {
-      id: 4,
-      title: "Full Stack Java Developer",
-      issuer: "AlgoMint",
-      date: getModuleStatus(4) === "earned" ? "July 24, 2025" : null,
-      status: getModuleStatus(4),
-      progress: getModuleProgress(4),
-      icon: "🏆",
-    },
-    {
-      id: 5,
-      title: "Internship Completion",
-      issuer: "AlgoMint Technologies",
-      date: modules.length > 0 && modules.every((m) => m.status === "completed") ? "July 31, 2025" : null,
-      status: modules.length > 0 && modules.every((m) => m.status === "completed") ? "earned" : "locked",
-      icon: "🎓",
-    },
-  ];
+      date: earnedDate,
+      status: mod.status === 'completed' ? 'earned' : mod.status === 'in-progress' ? 'in-progress' : 'locked',
+      progress: getModuleProgress(mod.id),
+      icon: icon
+    };
+  });
+
+  const isAllCompleted = modules.length > 0 && modules.every((m) => m.status === "completed");
+  const finalCert: Certificate = {
+    id: 99,
+    title: "Program & Internship Completion",
+    issuer: "AlgoMint Technologies",
+    date: isAllCompleted ? "Earned upon completion" : null,
+    status: isAllCompleted ? "earned" : "locked",
+    icon: "🏆"
+  };
+
+  const certificates: Certificate[] = [...dynamicCertificates, finalCert];
 
   const earned = certificates.filter((c) => c.status === "earned").length;
 

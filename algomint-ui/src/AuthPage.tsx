@@ -82,7 +82,7 @@ const AuthPage = ({ setIsLoggedIn, onClose }: AuthPageProps) => {
           body: JSON.stringify({
             ...data,
             courses: selectedCourses,
-            skills: (data.skills as string).split(',').map(s => s.trim()).filter(Boolean),
+            skills: data.skills ? (data.skills as string).split(',').map(s => s.trim()).filter(Boolean) : [],
           }),
         });
 
@@ -298,7 +298,6 @@ const AuthPage = ({ setIsLoggedIn, onClose }: AuthPageProps) => {
                       { id: 'full-stack', label: 'Full Stack Web Dev', icon: '⚡' },
                       { id: 'python', label: 'Python Programming', icon: '🐍' },
                       { id: 'dsa-cpp', label: 'DSA with C++', icon: '🧮' },
-                      { id: 'java', label: 'Java Development', icon: '☕' },
                     ].map(c => (
                       <button
                         key={c.id}

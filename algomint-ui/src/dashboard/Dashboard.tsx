@@ -168,27 +168,48 @@ const Dashboard: FC<DashboardProps> = ({ userName, userEmail, onLogout, onBackTo
   // Fetch profile to get enrolled courses and check completion status
   useEffect(() => {
     const token = localStorage.getItem('token');
-    if (!token) { setProfileLoading(false); return; }
+    if (!token) {
+      onLogout();
+      setProfileLoading(false);
+      return;
+    }
 
     // Fetch user payment status on component mount to toggle dashboard lock
     fetch('http://localhost:5000/api/user/payment-status', {
       headers: { Authorization: token },
     })
-      .then((r) => r.json())
+      .then((r) => {
+        if (r.status === 401) {
+          onLogout();
+          throw new Error('Unauthorized');
+        }
+        return r.json();
+      })
       .then((data) => {
         if (data && data.paymentStatus) {
           setPaymentStatus(data.paymentStatus);
+        } else {
+          setPaymentStatus('none');
         }
       })
-      .catch((err) => console.error('Error fetching payment status:', err));
+      .catch((err) => {
+        console.error('Error fetching payment status:', err);
+        setPaymentStatus('none');
+      });
 
     // Check completion status for auto-popup
     fetch('http://localhost:5000/api/user/profile/completion-status', {
       headers: { Authorization: token },
     })
-      .then((r) => r.json())
+      .then((r) => {
+        if (r.status === 401) {
+          onLogout();
+          throw new Error('Unauthorized');
+        }
+        return r.json();
+      })
       .then((statusData) => {
-        if (!statusData.isComplete) {
+        if (statusData && !statusData.isComplete) {
           let shouldShow = true;
           if (statusData.skippedAt) {
             const skipDate = new Date(statusData.skippedAt);
@@ -209,7 +230,13 @@ const Dashboard: FC<DashboardProps> = ({ userName, userEmail, onLogout, onBackTo
     fetch('http://localhost:5000/dashboard/profile', {
       headers: { Authorization: token },
     })
-      .then((r) => r.json())
+      .then((r) => {
+        if (r.status === 401) {
+          onLogout();
+          throw new Error('Unauthorized');
+        }
+        return r.json();
+      })
       .then((data) => {
         if (data && data.courses && data.courses.length > 0) {
           setUserCourses(data.courses);
