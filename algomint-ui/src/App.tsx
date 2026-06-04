@@ -144,7 +144,7 @@ interface MainAppProps {
   onProceedToPayment: (d: EnrollData) => void;
 }
 
-const MainApp: FC<MainAppProps> = ({ isLoggedIn, userName, userEmail: _userEmail, onLogout, onOpenAuth, onOpenDashboard, onOpenUserProfile, onProceedToPayment }) => (
+const MainApp: FC<MainAppProps> = ({ isLoggedIn, userName, userEmail, onLogout, onOpenAuth, onOpenDashboard, onOpenUserProfile, onProceedToPayment }) => (
   <div className="min-h-screen bg-gray-900 text-white">
     <Navbar isLoggedIn={isLoggedIn} userName={userName} onLogout={onLogout} onOpenAuth={onOpenAuth} onOpenDashboard={onOpenDashboard} onOpenUserProfile={onOpenUserProfile} />
     <main>
@@ -154,7 +154,7 @@ const MainApp: FC<MainAppProps> = ({ isLoggedIn, userName, userEmail: _userEmail
       <DailyFormat />
       <Pricing />
       <Trainer />
-      <Enroll isLoggedIn={isLoggedIn} onOpenAuth={onOpenAuth} onProceedToPayment={onProceedToPayment} />
+      <Enroll isLoggedIn={isLoggedIn} userName={userName} userEmail={userEmail} onOpenAuth={onOpenAuth} onProceedToPayment={onProceedToPayment} />
       <ContactFooter />
     </main>
   </div>
@@ -875,10 +875,26 @@ const Trainer: FC = () => (
 );
 
 // ─── Enroll ───────────────────────────────────────────────────────────────────
-interface EnrollProps { isLoggedIn: boolean; onOpenAuth: () => void; onProceedToPayment: (d: EnrollData) => void; }
+interface EnrollProps { 
+  isLoggedIn: boolean; 
+  userName: string;
+  userEmail: string;
+  onOpenAuth: () => void; 
+  onProceedToPayment: (d: EnrollData) => void; 
+}
 
-const Enroll: FC<EnrollProps> = ({ isLoggedIn, onOpenAuth, onProceedToPayment }) => {
-  const [form, setForm] = useState({ name: '', email: '', phone: '', message: '' });
+const Enroll: FC<EnrollProps> = ({ isLoggedIn, userName, userEmail, onOpenAuth, onProceedToPayment }) => {
+  const [form, setForm] = useState({ name: userName || (isLoggedIn ? localStorage.getItem("algomint_user_name") || '' : ''), email: userEmail || (isLoggedIn ? localStorage.getItem("algomint_user_email") || '' : ''), phone: '', message: '' });
+
+  useEffect(() => {
+    if (isLoggedIn) {
+      setForm(prev => ({
+        ...prev,
+        name: prev.name || userName || localStorage.getItem("algomint_user_name") || '',
+        email: prev.email || userEmail || localStorage.getItem("algomint_user_email") || ''
+      }));
+    }
+  }, [isLoggedIn, userName, userEmail]);
   const [courses, setCourses] = useState<string[]>([]);
   const [abilitySupport, setAbilitySupport] = useState(false);
   const [acknowledged, setAcknowledged] = useState(false);

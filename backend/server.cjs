@@ -13,6 +13,7 @@
  * Enrollments are written to both MongoDB and enrollments.csv for redundancy.
  */
 
+require('dotenv').config();
 const express = require('express');
 const fs = require('fs');
 const cors = require('cors');
@@ -20,14 +21,17 @@ const path = require('path');
 const mongoose = require('mongoose');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
+const { Resend } = require('resend');
+
+const resend = new Resend(process.env.RESEND_API_KEY);
+const otpCache = new Map();
 
 const app = express();
 app.use(cors());
 app.use(express.json({ limit: '10mb' })); // allow base64 screenshot payloads up to ~7.5 MB decoded
 
 const FILE = path.join(__dirname, 'enrollments.csv');
-// TODO: move JWT_SECRET to an environment variable before production deployment
-const JWT_SECRET = "your_secret_key";
+const JWT_SECRET = process.env.JWT_SECRET || "fallback_secret_key";
 
 // ======================
 // ✅ MongoDB Connection
@@ -69,48 +73,157 @@ mongoose.connect('mongodb://127.0.0.1:27017/enrollmentsDB')
 const userSchema = new mongoose.Schema({
   name: String,
   email: { type: String, unique: true },
-  password: String
+  password: { type: String, required: true },
+  lastPasswordResetAt: { type: Date }
 });
 const User = mongoose.model('User', userSchema);
-
-// ======================
-// ✅ SIGNUP
-// ======================
-app.post('/signup', async (req, res) => {
-  const { name, email, password } = req.body;
-
-  try {
-    const hashedPassword = await bcrypt.hash(password, 10);
-
-    const user = await new User({
-      name,
-      email,
-      password: hashedPassword
-    }).save();
-
-    // Auto-login: return JWT so frontend can transition to onboarding
-    const token = jwt.sign({ id: user._id }, JWT_SECRET, { expiresIn: "1d" });
-    res.json({ token, name: user.name, email: user.email });
-  } catch {
-    res.status(400).json({ error: "User already exists" });
-  }
-});
 
 // ======================
 // ✅ LOGIN
 // ======================
 app.post('/login', async (req, res) => {
-  const { email, password } = req.body;
+  let { email, password } = req.body;
+  if (!email || !password) return res.status(400).json({ error: "Email and password are required" });
+  email = email.toLowerCase().trim();
 
   const user = await User.findOne({ email });
-  if (!user) return res.status(400).json({ error: "User not found" });
+  if (!user) return res.status(400).json({ error: "Invalid email or password" });
 
-  const isMatch = bcrypt.compareSync(password, user.password);
-  if (!isMatch) return res.status(400).json({ error: "Wrong password" });
+  const isMatch = await bcrypt.compare(password, user.password);
+  if (!isMatch) return res.status(400).json({ error: "Invalid email or password" });
 
   const token = jwt.sign({ id: user._id }, JWT_SECRET, { expiresIn: "1d" });
-
   res.json({ token, name: user.name, email: user.email });
+});
+
+// ======================
+// ✅ SIGNUP & OTP
+// ======================
+app.post('/send-signup-otp', async (req, res) => {
+  let { email } = req.body;
+  if (!email) return res.status(400).json({ error: "Email is required" });
+  email = email.toLowerCase().trim();
+
+  const cached = otpCache.get(email);
+  if (cached && Date.now() - cached.createdAt < 30000) {
+    return res.status(429).json({ error: "Please wait 30 seconds before requesting a new OTP." });
+  }
+
+  const user = await User.findOne({ email });
+  if (user) return res.status(400).json({ error: "User already exists. Please sign in." });
+
+  const otp = Math.floor(100000 + Math.random() * 900000).toString();
+  otpCache.set(email, { otp, createdAt: Date.now(), expiresAt: Date.now() + 5 * 60 * 1000 });
+
+  try {
+    await resend.emails.send({
+      from: 'Algomint <noreply@contact.algominttech.in>',
+      to: email,
+      subject: 'Verify your Algomint Account',
+      html: `<p>Your verification OTP is: <strong>${otp}</strong></p><p>It is valid for 5 minutes.</p>`
+    });
+    res.json({ message: "OTP sent successfully" });
+  } catch (err) {
+    res.status(500).json({ error: "Failed to send OTP email" });
+  }
+});
+
+app.post('/signup', async (req, res) => {
+  let { name, email, password, otp } = req.body;
+  if (!email || !otp || !password) return res.status(400).json({ error: "Email, password, and OTP are required" });
+  
+  email = email.toLowerCase().trim();
+  otp = String(otp).trim();
+
+  const cached = otpCache.get(email);
+  if (!cached) return res.status(400).json({ error: "No OTP found or expired" });
+  if (Date.now() > cached.expiresAt) {
+    otpCache.delete(email);
+    return res.status(400).json({ error: "OTP expired" });
+  }
+  if (cached.otp !== otp) return res.status(400).json({ error: "Invalid OTP" });
+  otpCache.delete(email);
+
+  const existingUser = await User.findOne({ email });
+  if (existingUser) return res.status(400).json({ error: "User already exists. Please sign in." });
+
+  const hashedPassword = await bcrypt.hash(password, 10);
+  const user = await new User({ name, email, password: hashedPassword }).save();
+  
+  const token = jwt.sign({ id: user._id }, JWT_SECRET, { expiresIn: "1d" });
+  res.json({ token, name: user.name, email: user.email, isNewUser: true });
+});
+
+// ======================
+// ✅ PASSWORD RESET
+// ======================
+app.post('/send-reset-otp', async (req, res) => {
+  let { email } = req.body;
+  if (!email) return res.status(400).json({ error: "Email is required" });
+  email = email.toLowerCase().trim();
+
+  const cached = otpCache.get(email);
+  if (cached && Date.now() - cached.createdAt < 30000) {
+    return res.status(429).json({ error: "Please wait 30 seconds before requesting a new OTP." });
+  }
+
+  const user = await User.findOne({ email });
+  if (!user) return res.status(400).json({ error: "User not found." });
+
+  if (user.lastPasswordResetAt) {
+    const daysSinceReset = (Date.now() - user.lastPasswordResetAt.getTime()) / (1000 * 60 * 60 * 24);
+    if (daysSinceReset < 7) {
+      return res.status(429).json({ error: "Password can only be reset once every 7 days." });
+    }
+  }
+
+  const otp = Math.floor(100000 + Math.random() * 900000).toString();
+  otpCache.set(email, { otp, createdAt: Date.now(), expiresAt: Date.now() + 5 * 60 * 1000 });
+
+  try {
+    await resend.emails.send({
+      from: 'Algomint <noreply@contact.algominttech.in>',
+      to: email,
+      subject: 'Reset Your Algomint Password',
+      html: `<p>Your password reset OTP is: <strong>${otp}</strong></p><p>It is valid for 5 minutes. If you didn't request this, you can safely ignore this email.</p>`
+    });
+    res.json({ message: "OTP sent successfully" });
+  } catch (err) {
+    res.status(500).json({ error: "Failed to send OTP email" });
+  }
+});
+
+app.post('/reset-password', async (req, res) => {
+  let { email, otp, newPassword } = req.body;
+  if (!email || !otp || !newPassword) return res.status(400).json({ error: "Email, OTP, and new password are required" });
+  
+  email = email.toLowerCase().trim();
+  otp = String(otp).trim();
+
+  const cached = otpCache.get(email);
+  if (!cached) return res.status(400).json({ error: "No OTP found or expired" });
+  if (Date.now() > cached.expiresAt) {
+    otpCache.delete(email);
+    return res.status(400).json({ error: "OTP expired" });
+  }
+  if (cached.otp !== otp) return res.status(400).json({ error: "Invalid OTP" });
+  otpCache.delete(email);
+
+  const user = await User.findOne({ email });
+  if (!user) return res.status(400).json({ error: "User not found." });
+
+  if (user.lastPasswordResetAt) {
+    const daysSinceReset = (Date.now() - user.lastPasswordResetAt.getTime()) / (1000 * 60 * 60 * 24);
+    if (daysSinceReset < 7) {
+      return res.status(429).json({ error: "Password can only be reset once every 7 days." });
+    }
+  }
+
+  user.password = await bcrypt.hash(newPassword, 10);
+  user.lastPasswordResetAt = new Date();
+  await user.save();
+
+  res.json({ message: "Password reset successfully. Please log in with your new password." });
 });
 
 // ======================
@@ -463,20 +576,11 @@ const {
 const getCourseTitle = (slug) => COURSE_TITLES[slug] || slug;
 
 // ==========================================
-// ✅ ONBOARD ENDPOINT — seeds 0% baseline per course
+// ✅ ONBOARD ENDPOINT — saves basic profile info
 // ==========================================
 app.post('/dashboard/onboard', authMiddleware, async (req, res) => {
   const userId = req.user.id;
-  const { phone, college, github, linkedin, bio, skills, courses, batch } = req.body;
-
-  if (!courses || !Array.isArray(courses) || courses.length === 0 || courses.length > 3) {
-    return res.status(400).json({ error: 'Select 1 to 3 courses.' });
-  }
-  for (const slug of courses) {
-    if (!COURSE_TITLES[slug]) {
-      return res.status(400).json({ error: `Unknown course: ${slug}` });
-    }
-  }
+  const { phone, college, name } = req.body;
 
   try {
     const user = await User.findById(userId);
@@ -484,8 +588,13 @@ app.post('/dashboard/onboard', authMiddleware, async (req, res) => {
 
     // Check if already onboarded
     const existing = await UserProfile.findOne({ userId });
-    if (existing && existing.courses && existing.courses.length > 0) {
+    if (existing && existing.phone && existing.college) {
       return res.status(400).json({ error: 'Already onboarded' });
+    }
+    
+    if (name && name.trim() !== '') {
+      user.name = name;
+      await user.save();
     }
 
     // Create or update profile
@@ -496,69 +605,18 @@ app.post('/dashboard/onboard', authMiddleware, async (req, res) => {
         name: user.name || 'Student',
         email: user.email,
         phone: phone || '',
-        courses,
-        batch: batch || 'Batch 2025',
+        courses: [], // Courses are added via payment
+        batch: 'Batch 2025',
         college: college || '',
-        github: github || '',
-        linkedin: linkedin || '',
-        bio: bio || '',
-        skills: skills || [],
+        github: '',
+        linkedin: '',
+        bio: '',
+        skills: [],
       },
       { upsert: true, new: true }
     );
 
-    // Seed baseline data for EACH selected course
-    for (const slug of courses) {
-      // Assignments — all pending, no submissions
-      const courseAssignments = ASSIGNMENTS[slug] || [];
-      if (courseAssignments.length > 0) {
-        await UserAssignment.insertMany(
-          courseAssignments.map(a => ({ ...a, userId, courseSlug: slug, status: 'pending' }))
-        ).catch(() => {}); // ignore duplicate key errors for re-onboard
-      }
-
-      // Project Tasks — all in 'todo'
-      const courseTasks = PROJECT_TASKS[slug] || [];
-      if (courseTasks.length > 0) {
-        await ProjectTask.insertMany(
-          courseTasks.map(t => ({ ...t, userId, courseSlug: slug, col: 'todo' }))
-        ).catch(() => {});
-      }
-
-      // Project Milestones — all not done
-      const courseMilestones = PROJECT_MILESTONES[slug] || [];
-      if (courseMilestones.length > 0) {
-        await ProjectMilestone.insertMany(
-          courseMilestones.map(m => ({ ...m, userId, courseSlug: slug, done: false }))
-        ).catch(() => {});
-      }
-
-      // Assessments — first 2 available, rest locked
-      const courseAssessments = ASSESSMENTS[slug] || [];
-      if (courseAssessments.length > 0) {
-        await UserAssessment.insertMany(
-          courseAssessments.map((a, i) => ({
-            ...a, userId, courseSlug: slug,
-            score: null,
-            status: i < 2 ? 'available' : 'locked',
-            date: ''
-          }))
-        ).catch(() => {});
-      }
-
-      // Welcome notification
-      await new UserNotification({
-        userId, courseSlug: slug, type: 'announcement',
-        title: `Welcome to ${getCourseTitle(slug)}!`,
-        body: `Your ${getCourseTitle(slug)} dashboard is ready. Start with the training modules.`,
-        time: 'Just now', read: false
-      }).save().catch(() => {});
-
-      // NO attendance records (starts at 0%)
-      // NO lesson progress (starts at 0%)
-    }
-
-    res.json({ message: 'Onboarding complete', courses });
+    res.json({ message: 'Onboarding complete', courses: [] });
   } catch (err) {
     console.error('Onboarding error:', err);
     res.status(500).json({ error: 'Failed to complete onboarding' });
@@ -660,21 +718,17 @@ app.get('/api/user/profile/completion-status', authMiddleware, async (req, res) 
     if (!profile) {
       return res.json({
         isComplete: false,
-        missingFields: ['name', 'phone', 'dob', 'college', 'yearOfStudy', 'branch', 'skills'],
+        missingFields: ['name', 'phone', 'college'],
         skippedAt: null
       });
     }
 
-    // Required profile checklist fields (excluding bio and profilePhotoUrl)
-    const requiredFields = ['name', 'phone', 'dob', 'college', 'yearOfStudy', 'branch'];
+    // Required profile checklist fields
+    const requiredFields = ['name', 'phone', 'college'];
     const missingFields = requiredFields.filter(field => {
       const val = profile[field];
       return !val || val.trim() === '';
     });
-
-    if (!profile.skills || profile.skills.length === 0) {
-      missingFields.push('skills');
-    }
 
     const isComplete = missingFields.length === 0;
 
