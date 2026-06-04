@@ -65,7 +65,7 @@ const App: FC = () => {
   const [showUserProfile, setShowUserProfile] = useState(false);
 
   // Derive user name from token payload (stored as name in localStorage on login)
-  const userName = localStorage.getItem("algomint_user_name") || "Student";
+  const userName = localStorage.getItem("algomint_user_name") || "";
   const userEmail = localStorage.getItem("algomint_user_email") || "";
 
   // Close auth modal automatically on successful login
@@ -189,7 +189,7 @@ const Navbar: FC<NavbarProps> = ({ isLoggedIn, userName, onLogout, onOpenAuth, o
   }, []);
 
   // Get initials from user name for avatar
-  const initials = userName
+  const initials = (userName || "User")
     .split(' ')
     .map((n) => n[0])
     .join('')

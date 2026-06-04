@@ -365,7 +365,7 @@ app.post('/payment-confirm', authMiddleware, async (req, res) => {
         { userId },
         {
           userId,
-          name: user.name || name || 'Student',
+          name: user.name || name || '',
           email: user.email || email,
           phone: phone || (existingProfile ? existingProfile.phone : ''),
           courses: updatedCourses,
