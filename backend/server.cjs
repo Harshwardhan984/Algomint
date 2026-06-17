@@ -1273,6 +1273,7 @@ app.post('/api/admin/attendance', authMiddleware, adminMiddleware, async (req, r
     res.status(500).json({ error: "Failed to log attendance" });
   }
 });
-app.listen(5000, () => {
-  console.log('🚀 Server running on http://localhost:5000');
+const PORT = process.env.PORT || 5000;
+app.listen(PORT, () => {
+  console.log(`🚀 Server running on port ${PORT}`);
 });

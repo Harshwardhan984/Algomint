@@ -1,5 +1,6 @@
 export const apiFetch = async (endpoint: string, options: RequestInit = {}) => {
-  const url = endpoint.startsWith('http') ? endpoint : `http://localhost:5000${endpoint.startsWith('/') ? '' : '/'}${endpoint}`;
+  const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+  const url = endpoint.startsWith('http') ? endpoint : `${API_BASE}${endpoint.startsWith('/') ? '' : '/'}${endpoint}`;
   const fetchOptions: RequestInit = {
     ...options,
     credentials: 'include',
@@ -21,7 +22,8 @@ export const apiFetch = async (endpoint: string, options: RequestInit = {}) => {
 export const uploadFile = async (file: File): Promise<string> => {
   const formData = new FormData();
   formData.append('file', file);
-  const response = await fetch('http://localhost:5000/upload', {
+  const response = const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+  const response = await fetch(`${API_BASE}/upload`, {
     method: 'POST',
     body: formData,
     credentials: 'include',
