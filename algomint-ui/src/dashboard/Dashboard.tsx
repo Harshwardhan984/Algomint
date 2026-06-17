@@ -1,3 +1,4 @@
+import { apiFetch } from '../utils/api';
 /**
  * Dashboard.tsx — Root dashboard shell.
  *
@@ -19,10 +20,12 @@ import Certificates from './Certificates';
 import Profile from './Profile';
 import Notifications from './Notifications';
 import ProfileCompletionModal from './ProfileCompletionModal';
+import AdminPanel from './AdminPanel';
 
 interface DashboardProps {
   userName: string;
   userEmail: string;
+  isAdmin?: boolean;
   onLogout: () => void;
   onBackToHome: () => void;
 }
@@ -37,7 +40,8 @@ type Section =
   | 'assessments'
   | 'certificates'
   | 'profile'
-  | 'notifications';
+  | 'notifications'
+  | 'admin';
 
 interface NavItem {
   id: Section;
@@ -150,7 +154,7 @@ const navItems: NavItem[] = [
 ];
 
 // ─── Dashboard ────────────────────────────────────────────────────────────────
-const Dashboard: FC<DashboardProps> = ({ userName, userEmail, onLogout, onBackToHome }) => {
+const Dashboard: FC<DashboardProps> = ({ userName, userEmail, isAdmin, onLogout, onBackToHome }) => {
   const [activeSection, setActiveSection] = useState<Section>('home');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [userCourses, setUserCourses] = useState<string[]>([]);
@@ -167,7 +171,7 @@ const Dashboard: FC<DashboardProps> = ({ userName, userEmail, onLogout, onBackTo
 
   // Fetch profile to get enrolled courses and check completion status
   useEffect(() => {
-    const token = localStorage.getItem('token');
+    const token = "cookie";
     if (!token) {
       onLogout();
       setProfileLoading(false);
@@ -175,7 +179,7 @@ const Dashboard: FC<DashboardProps> = ({ userName, userEmail, onLogout, onBackTo
     }
 
     // Fetch user payment status on component mount to toggle dashboard lock
-    fetch('http://localhost:5000/api/user/payment-status', {
+    apiFetch('/api/user/payment-status', {
       headers: { Authorization: token },
     })
       .then((r) => {
@@ -198,7 +202,7 @@ const Dashboard: FC<DashboardProps> = ({ userName, userEmail, onLogout, onBackTo
       });
 
     // Check completion status for auto-popup
-    fetch('http://localhost:5000/api/user/profile/completion-status', {
+    apiFetch('/api/user/profile/completion-status', {
       headers: { Authorization: token },
     })
       .then((r) => {
@@ -227,7 +231,7 @@ const Dashboard: FC<DashboardProps> = ({ userName, userEmail, onLogout, onBackTo
       })
       .catch((err) => console.error('Error fetching completion status:', err));
 
-    fetch('http://localhost:5000/dashboard/profile', {
+    apiFetch('/dashboard/profile', {
       headers: { Authorization: token },
     })
       .then((r) => {
@@ -261,20 +265,11 @@ const Dashboard: FC<DashboardProps> = ({ userName, userEmail, onLogout, onBackTo
     setSidebarOpen(false);
   };
 
-  const renderContent = () => {
+    const renderContent = () => {
     if (profileLoading) {
       return (
         <div className="flex items-center justify-center h-64">
           <div className="w-8 h-8 border-4 border-accent border-t-transparent rounded-full animate-spin" />
-        </div>
-      );
-    }
-    if (userCourses.length === 0) {
-      return (
-        <div className="flex flex-col items-center justify-center h-64 gap-4">
-          <span className="text-5xl">📋</span>
-          <p className="text-white font-semibold text-lg">No courses found</p>
-          <p className="text-gray-400 text-sm">Please complete your profile setup first.</p>
         </div>
       );
     }
@@ -289,6 +284,7 @@ const Dashboard: FC<DashboardProps> = ({ userName, userEmail, onLogout, onBackTo
       case 'certificates':return <Certificates activeCourse={activeCourse} />;
       case 'profile':     return <Profile />;
       case 'notifications': return <Notifications activeCourse={activeCourse} />;
+      case 'admin':         return <AdminPanel />;
       default:            return <DashboardHome userName={userName} onNavigate={navigate} activeCourse={activeCourse} />;
     }
   };
@@ -304,7 +300,7 @@ const Dashboard: FC<DashboardProps> = ({ userName, userEmail, onLogout, onBackTo
 
   // SECURITY/ACCESS GATE: If the payment has not been manually verified by the team, block access to the full dashboard.
   // Instead, render a standalone page showing the user's payment state (either pending verification or unpaid).
-  if (paymentStatus !== 'verified') {
+  if (paymentStatus !== 'verified' && !isAdmin) {
     return (
       <div className="min-h-screen bg-gray-900 text-white flex flex-col">
         <header className="border-b border-gray-700 bg-gray-900">
@@ -442,6 +438,24 @@ const Dashboard: FC<DashboardProps> = ({ userName, userEmail, onLogout, onBackTo
 
         {/* Nav items */}
         <nav className="flex-1 overflow-y-auto px-2 py-3 space-y-0.5">
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => navigate('admin')}
+              className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors duration-100 ${
+                activeSection === 'admin'
+                  ? 'bg-amber-500/15 text-amber-400 font-semibold border border-amber-500/30'
+                  : 'text-amber-500/70 hover:bg-gray-800 hover:text-amber-400'
+              }`}
+            >
+              <span className={activeSection === 'admin' ? 'text-amber-400' : ''}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                </svg>
+              </span>
+              Admin Panel
+            </button>
+          )}
           {navItems.map((item) => (
             <button
               key={item.id}

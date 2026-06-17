@@ -1,9 +1,10 @@
+import { apiFetch } from './utils/api';
 import { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import logoImage from "../logo.png";
 
 interface AuthPageProps {
-  setIsLoggedIn: (value: boolean, name?: string, email?: string) => void;
+  setIsLoggedIn: (value: boolean, name?: string, email?: string, isAdmin?: boolean) => void;
   onClose: () => void;
 }
 
@@ -56,7 +57,7 @@ const AuthPage = ({ setIsLoggedIn, onClose }: AuthPageProps) => {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   
-  const [tempAuth, setTempAuth] = useState<{name: string, email: string} | null>(null);
+  const [tempAuth, setTempAuth] = useState<{name: string, email: string, isAdmin?: boolean} | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
 
   const [showOtpInput, setShowOtpInput] = useState(false);
@@ -91,7 +92,7 @@ const AuthPage = ({ setIsLoggedIn, onClose }: AuthPageProps) => {
     setLoading(true);
     try {
       const endpoint = isForgotPassword ? "/send-reset-otp" : "/send-signup-otp";
-      const res = await fetch(`http://localhost:5000${endpoint}`, {
+      const res = await apiFetch(`${endpoint}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: emailValue }),
@@ -150,17 +151,17 @@ const AuthPage = ({ setIsLoggedIn, onClose }: AuthPageProps) => {
         setLoading(false);
         return;
       }
-      const token = localStorage.getItem("token");
+      const token = "";
       try {
-        const res = await fetch("http://localhost:5000/dashboard/onboard", {
+        const res = await apiFetch("/dashboard/onboard", {
           method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: token || "" },
+          headers: { "Content-Type": "application/json", /* Authorization handled by cookies */ },
           body: JSON.stringify(data),
         });
         const result = await res.json();
         if (res.ok) {
           setSuccess("Profile setup complete! Redirecting to dashboard...");
-          setTimeout(() => setIsLoggedIn(true, data.name as string, tempAuth?.email), 1200);
+          setTimeout(() => setIsLoggedIn(true, data.name as string, tempAuth?.email, tempAuth?.isAdmin), 1200);
         } else {
           setError(result.error || "Failed to complete onboarding");
         }
@@ -179,7 +180,7 @@ const AuthPage = ({ setIsLoggedIn, onClose }: AuthPageProps) => {
         return;
       }
       try {
-        const res = await fetch("http://localhost:5000/reset-password", {
+        const res = await apiFetch("/reset-password", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ email: emailValue, otp: otpValue, newPassword: passwordValue }),
@@ -208,16 +209,15 @@ const AuthPage = ({ setIsLoggedIn, onClose }: AuthPageProps) => {
 
     if (isLogin) {
       try {
-        const res = await fetch("http://localhost:5000/login", {
+        const res = await apiFetch("/login", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ email: emailValue, password: passwordValue }),
         });
         const result = await res.json();
-        if (res.ok && result.token) {
-          localStorage.setItem("token", result.token);
+        if (res.ok) {
           setSuccess("Welcome back! Redirecting...");
-          setTimeout(() => setIsLoggedIn(true, result.name, result.email), 800);
+          setTimeout(() => setIsLoggedIn(true, result.name, result.email, result.isAdmin), 800);
         } else {
           setError(result.error || "Invalid credentials.");
         }
@@ -237,15 +237,14 @@ const AuthPage = ({ setIsLoggedIn, onClose }: AuthPageProps) => {
     }
 
     try {
-      const res = await fetch("http://localhost:5000/signup", {
+      const res = await apiFetch("/signup", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: "", email: emailValue, password: passwordValue, otp: otpValue }),
       });
       const result = await res.json();
-      if (res.ok && result.token) {
-        localStorage.setItem("token", result.token);
-        setTempAuth({ name: result.name, email: result.email });
+      if (res.ok) {
+        setTempAuth({ name: result.name, email: result.email, isAdmin: result.isAdmin });
         setIsOnboarding(true);
       } else {
         setError(result.error || "Signup failed.");

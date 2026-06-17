@@ -1,3 +1,4 @@
+import { apiFetch } from '../utils/api';
 import { useState, useEffect } from "react";
 
 interface Notification {
@@ -33,7 +34,7 @@ export default function Notifications({ activeCourse }: { activeCourse: string }
   const [loading, setLoading] = useState(true);
 
   const fetchNotifications = (token: string, course: string) => {
-    fetch(`http://localhost:5000/dashboard/notifications?course=${course}`, {
+    apiFetch(`/dashboard/notifications?course=${course}`, {
       headers: { Authorization: token },
     })
       .then((res) => res.json())
@@ -50,7 +51,7 @@ export default function Notifications({ activeCourse }: { activeCourse: string }
   };
 
   useEffect(() => {
-    const token = localStorage.getItem("token");
+    const token = "cookie";
     if (!token || !activeCourse) {
       setLoading(false);
       return;
@@ -60,10 +61,10 @@ export default function Notifications({ activeCourse }: { activeCourse: string }
   }, [activeCourse]);
 
   const markAllRead = () => {
-    const token = localStorage.getItem("token");
+    const token = "cookie";
     if (!token) return;
 
-    fetch("http://localhost:5000/dashboard/notifications/read-all", {
+    apiFetch("/dashboard/notifications/read-all", {
       method: "POST",
       headers: { Authorization: token },
     })
@@ -72,10 +73,10 @@ export default function Notifications({ activeCourse }: { activeCourse: string }
   };
 
   const markRead = (id: string) => {
-    const token = localStorage.getItem("token");
+    const token = "cookie";
     if (!token) return;
 
-    fetch(`http://localhost:5000/dashboard/notifications/${id}/read`, {
+    apiFetch(`/dashboard/notifications/${id}/read`, {
       method: "POST",
       headers: { Authorization: token },
     })
@@ -84,10 +85,10 @@ export default function Notifications({ activeCourse }: { activeCourse: string }
   };
 
   const remove = (id: string) => {
-    const token = localStorage.getItem("token");
+    const token = "cookie";
     if (!token) return;
 
-    fetch(`http://localhost:5000/dashboard/notifications/${id}`, {
+    apiFetch(`/dashboard/notifications/${id}`, {
       method: "DELETE",
       headers: { Authorization: token },
     })

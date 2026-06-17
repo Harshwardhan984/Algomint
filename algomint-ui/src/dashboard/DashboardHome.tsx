@@ -1,3 +1,4 @@
+import { apiFetch } from '../utils/api';
 import { useState, useEffect, type FC } from 'react';
 
 interface Stats {
@@ -73,10 +74,10 @@ const DashboardHome: FC<DashboardHomeProps> = ({ userName, onNavigate, activeCou
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const token = localStorage.getItem('token');
+    const token = "cookie";
     if (!token || !activeCourse) { setLoading(false); return; }
     setLoading(true);
-    fetch(`http://localhost:5000/dashboard/stats?course=${activeCourse}`, {
+    apiFetch(`/dashboard/stats?course=${activeCourse}`, {
       headers: { Authorization: token },
     })
       .then((r) => r.json())
@@ -89,7 +90,7 @@ const DashboardHome: FC<DashboardHomeProps> = ({ userName, onNavigate, activeCou
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
 
   const quickActions = [
-    { label: 'Mark Attendance', section: 'attendance', icon: '✅' },
+    
     { label: 'View Training', section: 'training', icon: '📚' },
     { label: 'My Assignments', section: 'assignments', icon: '📝' },
     { label: 'My Project', section: 'project', icon: '💻' },

@@ -1,3 +1,4 @@
+import { apiFetch } from '../utils/api';
 import { useState, useEffect } from "react";
 
 type TaskStatus = "pending" | "submitted" | "reviewed" | "rejected";
@@ -10,7 +11,7 @@ interface Task {
   status: TaskStatus;
   description: string;
   rejectionNote?: string;
-  submissionFileName?: string;
+  submissionUrlName?: string;
 }
 
 const statusConfig: Record<TaskStatus, { label: string; color: string; bg: string }> = {
@@ -28,7 +29,7 @@ export default function Assignments({ activeCourse }: { activeCourse: string }) 
   const [loading, setLoading] = useState(true);
 
   const fetchTasks = (token: string, course: string) => {
-    fetch(`http://localhost:5000/dashboard/assignments?course=${course}`, {
+    apiFetch(`/dashboard/assignments?course=${course}`, {
       headers: { Authorization: token },
     })
       .then((res) => res.json())
@@ -45,7 +46,7 @@ export default function Assignments({ activeCourse }: { activeCourse: string }) 
   };
 
   useEffect(() => {
-    const token = localStorage.getItem("token");
+    const token = "cookie";
     if (!token || !activeCourse) {
       setLoading(false);
       return;
@@ -54,23 +55,17 @@ export default function Assignments({ activeCourse }: { activeCourse: string }) 
     fetchTasks(token, activeCourse);
   }, [activeCourse]);
 
-  const toBase64 = (file: File): Promise<string> =>
-    new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.readAsDataURL(file);
-      reader.onload = () => resolve(reader.result as string);
-      reader.onerror = (error) => reject(error);
-    });
+  
 
   const submitAssignment = async () => {
     if (!selected || !file) return;
-    const token = localStorage.getItem("token");
+    const token = "cookie";
     if (!token) return;
 
     try {
       const base64Str = await toBase64(file);
 
-      const res = await fetch("http://localhost:5000/dashboard/assignments/submit", {
+      const res = await apiFetch("/dashboard/assignments/submit", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -79,8 +74,8 @@ export default function Assignments({ activeCourse }: { activeCourse: string }) 
         body: JSON.stringify({
           assignmentId: selected.assignmentId,
           courseSlug: activeCourse,
-          submissionFile: base64Str,
-          submissionFileName: file.name,
+          submissionUrl: base64Str,
+          submissionUrlName: file.name,
         }),
       });
 
@@ -223,9 +218,9 @@ export default function Assignments({ activeCourse }: { activeCourse: string }) 
               </span>
             </div>
 
-            {selected.submissionFileName && (
+            {selected.submissionUrlName && (
               <div className="text-xs text-slate-400">
-                Submitted file: <span className="text-indigo-400">{selected.submissionFileName}</span>
+                Submitted file: <span className="text-indigo-400">{selected.submissionUrlName}</span>
               </div>
             )}
 

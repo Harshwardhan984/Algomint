@@ -1,3 +1,4 @@
+import { apiFetch } from '../utils/api';
 import { useState, useEffect } from "react";
 
 interface Certificate {
@@ -24,13 +25,13 @@ export default function Certificates({ activeCourse }: { activeCourse: string })
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const token = localStorage.getItem("token");
+    const token = "cookie";
     if (!token || !activeCourse) {
       setLoading(false);
       return;
     }
     setLoading(true);
-    fetch(`http://localhost:5000/dashboard/training?course=${activeCourse}`, {
+    apiFetch(`/dashboard/training?course=${activeCourse}`, {
       headers: { Authorization: token },
     })
       .then((r) => r.json())

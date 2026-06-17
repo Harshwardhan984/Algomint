@@ -1,3 +1,4 @@
+import { apiFetch } from '../utils/api';
 import { useState, useEffect } from "react";
 
 interface AttendanceRecord {
@@ -19,7 +20,7 @@ export default function Attendance({ activeCourse }: { activeCourse: string }) {
   const [loading, setLoading] = useState(true);
 
   const fetchAttendance = (token: string, course: string) => {
-    fetch(`http://localhost:5000/dashboard/attendance?course=${course}`, {
+    apiFetch(`/dashboard/attendance?course=${course}`, {
       headers: { Authorization: token },
     })
       .then((res) => res.json())
@@ -36,7 +37,7 @@ export default function Attendance({ activeCourse }: { activeCourse: string }) {
   };
 
   useEffect(() => {
-    const token = localStorage.getItem("token");
+    const token = "cookie";
     if (!token || !activeCourse) {
       setLoading(false);
       return;
@@ -46,10 +47,10 @@ export default function Attendance({ activeCourse }: { activeCourse: string }) {
   }, [activeCourse]);
 
   const markAttendance = () => {
-    const token = localStorage.getItem("token");
+    const token = "cookie";
     if (!token) return;
 
-    fetch("http://localhost:5000/dashboard/attendance/mark", {
+    apiFetch("/dashboard/attendance/mark", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -146,29 +147,6 @@ export default function Attendance({ activeCourse }: { activeCourse: string }) {
             <span className="text-xs text-yellow-400">● Late: {late}</span>
             <span className="text-xs text-red-400">● Absent: {absent}</span>
           </div>
-        </div>
-      </div>
-
-      {/* Mark attendance */}
-      <div className="bg-slate-800/60 border border-slate-700 rounded-xl p-5">
-        <div className="flex items-center justify-between flex-wrap gap-3">
-          <div>
-            <p className="text-white font-semibold">Mark Today's Attendance</p>
-            <p className="text-slate-400 text-sm mt-0.5">Current time: {now}</p>
-          </div>
-          {marked ? (
-            <div className="flex items-center gap-2 bg-green-500/20 border border-green-500/30 px-4 py-2 rounded-xl">
-              <span className="text-green-400 text-lg">✓</span>
-              <span className="text-green-400 text-sm font-medium">Marked Present</span>
-            </div>
-          ) : (
-            <button
-              onClick={markAttendance}
-              className="bg-indigo-600 hover:bg-indigo-500 text-white px-5 py-2.5 rounded-xl text-sm font-medium transition-colors"
-            >
-              Mark Present
-            </button>
-          )}
         </div>
       </div>
 

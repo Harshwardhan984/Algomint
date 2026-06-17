@@ -1,3 +1,4 @@
+import { apiFetch } from '../utils/api';
 import { useState, useEffect } from "react";
 
 interface Module {
@@ -38,7 +39,7 @@ export default function Training({ activeCourse }: { activeCourse: string }) {
   const [loading, setLoading] = useState(true);
 
   const fetchModules = (token: string, course: string) => {
-    fetch(`http://localhost:5000/dashboard/training?course=${course}`, {
+    apiFetch(`/dashboard/training?course=${course}`, {
       headers: { Authorization: token },
     })
       .then((r) => r.json())
@@ -55,7 +56,7 @@ export default function Training({ activeCourse }: { activeCourse: string }) {
   };
 
   useEffect(() => {
-    const token = localStorage.getItem("token");
+    const token = "cookie";
     if (!token || !activeCourse) {
       setLoading(false);
       return;
@@ -65,10 +66,10 @@ export default function Training({ activeCourse }: { activeCourse: string }) {
   }, [activeCourse]);
 
   const toggleLesson = (lessonId: number) => {
-    const token = localStorage.getItem("token");
+    const token = "cookie";
     if (!token) return;
 
-    fetch("http://localhost:5000/dashboard/training/toggle-lesson", {
+    apiFetch("/dashboard/training/toggle-lesson", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

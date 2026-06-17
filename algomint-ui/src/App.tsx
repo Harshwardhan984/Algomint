@@ -1,3 +1,4 @@
+import { apiFetch } from './utils/api';
 /**
  * App.tsx — Root of the Algomint Technologies frontend.
  *
@@ -58,40 +59,73 @@ const navLinks = [
 // Manages global auth state, auth modal visibility, payment page routing,
 // and dashboard routing. Dashboard replaces the main layout when showDashboard is true.
 const App: FC = () => {
-  const [isLoggedIn, setIsLoggedIn] = useState(!!localStorage.getItem("token"));
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [authChecking, setAuthChecking] = useState(true);
   const [authOpen, setAuthOpen] = useState(false);
   const [paymentData, setPaymentData] = useState<EnrollData | null>(null);
   const [showDashboard, setShowDashboard] = useState(false);
   const [showUserProfile, setShowUserProfile] = useState(false);
 
-  // Derive user name from token payload (stored as name in localStorage on login)
+  // Derive user name from localStorage
   const userName = localStorage.getItem("algomint_user_name") || "";
   const userEmail = localStorage.getItem("algomint_user_email") || "";
 
+  useEffect(() => {
+    apiFetch('/auth/status')
+      .then(res => {
+        if (res.ok) return res.json();
+        throw new Error('Not authenticated');
+      })
+      .then(data => {
+        if (data.isLoggedIn) {
+          setIsLoggedIn(true);
+          setIsAdmin(!!data.isAdmin);
+          if (data.name) localStorage.setItem("algomint_user_name", data.name);
+          if (data.email) localStorage.setItem("algomint_user_email", data.email);
+          localStorage.setItem("algomint_user_is_admin", String(!!data.isAdmin));
+        }
+      })
+      .catch(() => setIsLoggedIn(false))
+      .finally(() => setAuthChecking(false));
+  }, []);
+
   // Close auth modal automatically on successful login
-  const handleLogin = (v: boolean, name?: string, email?: string) => {
+  const handleLogin = (v: boolean, name?: string, email?: string, adminFlag?: boolean) => {
     setIsLoggedIn(v);
     if (v) {
       setAuthOpen(false);
+      setIsAdmin(!!adminFlag);
       if (name) localStorage.setItem("algomint_user_name", name);
       if (email) localStorage.setItem("algomint_user_email", email);
+      localStorage.setItem("algomint_user_is_admin", String(!!adminFlag));
     }
   };
 
-  const handleLogout = () => {
-    localStorage.removeItem("token");
+  const handleLogout = async () => {
+    try {
+      await apiFetch('/logout', { method: 'POST' });
+    } catch (e) {
+      console.error(e);
+    }
     localStorage.removeItem("algomint_user_name");
     localStorage.removeItem("algomint_user_email");
+    localStorage.removeItem("algomint_user_is_admin");
     setIsLoggedIn(false);
+    setIsAdmin(false);
     setShowDashboard(false);
   };
 
+  if (authChecking) {
+    return <div className="min-h-screen bg-gray-900 flex items-center justify-center text-white">Loading...</div>;
+  }
   // Dashboard view — replaces main layout entirely
   if (showDashboard && isLoggedIn) {
     return (
       <Dashboard
         userName={userName}
         userEmail={userEmail}
+        isAdmin={isAdmin}
         onLogout={handleLogout}
         onBackToHome={() => setShowDashboard(false)}
       />
@@ -1148,11 +1182,11 @@ const PaymentPage: FC<PaymentPageProps> = ({ data, isLoggedIn, onBack }) => {
     reader.readAsDataURL(screenshot);
     reader.onload = async () => {
       try {
-        const res = await fetch('http://localhost:5000/payment-confirm', {
+        const res = await apiFetch('/payment-confirm', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            Authorization: localStorage.getItem('token') || '',
+            Authorization: "cookie" || '',
           },
           body: JSON.stringify({
             name, email, phone, course: courses, message,

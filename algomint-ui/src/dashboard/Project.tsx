@@ -1,3 +1,4 @@
+import { apiFetch } from '../utils/api';
 import { useState, useEffect } from "react";
 
 type TaskCol = "todo" | "inprogress" | "done";
@@ -31,7 +32,7 @@ export default function Project({ activeCourse }: { activeCourse: string }) {
   const [loading, setLoading] = useState(true);
 
   const fetchProject = (token: string, course: string) => {
-    fetch(`http://localhost:5000/dashboard/project?course=${course}`, {
+    apiFetch(`/dashboard/project?course=${course}`, {
       headers: { Authorization: token },
     })
       .then((r) => r.json())
@@ -48,21 +49,21 @@ export default function Project({ activeCourse }: { activeCourse: string }) {
   };
 
   useEffect(() => {
-    const token = localStorage.getItem("token");
+    const token = "cookie";
     if (!token || !activeCourse) { setLoading(false); return; }
     setLoading(true);
     fetchProject(token, activeCourse);
   }, [activeCourse]);
 
   const moveTask = (taskId: number, col: TaskCol) => {
-    const token = localStorage.getItem("token");
+    const token = "cookie";
     if (!token) return;
 
     // Optimistic update
     setTasks((prev) => prev.map((t) => (t.taskId === taskId ? { ...t, col } : t)));
     setDragging(null);
 
-    fetch("http://localhost:5000/dashboard/project/task/move", {
+    apiFetch("/dashboard/project/task/move", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: token },
       body: JSON.stringify({ courseSlug: activeCourse, taskId, col }),
@@ -70,7 +71,7 @@ export default function Project({ activeCourse }: { activeCourse: string }) {
   };
 
   const toggleMilestone = (milestoneId: number) => {
-    const token = localStorage.getItem("token");
+    const token = "cookie";
     if (!token) return;
 
     // Optimistic update
@@ -78,7 +79,7 @@ export default function Project({ activeCourse }: { activeCourse: string }) {
       prev.map((m) => (m.milestoneId === milestoneId ? { ...m, done: !m.done } : m))
     );
 
-    fetch("http://localhost:5000/dashboard/project/milestone/toggle", {
+    apiFetch("/dashboard/project/milestone/toggle", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: token },
       body: JSON.stringify({ courseSlug: activeCourse, milestoneId }),

@@ -1,3 +1,4 @@
+import { apiFetch } from '../utils/api';
 import { useState, useEffect } from "react";
 
 type AssessmentStatus = "completed" | "available" | "locked";
@@ -43,7 +44,7 @@ export default function Assessments({ activeCourse }: { activeCourse: string }) 
   const [finished, setFinished] = useState(false);
 
   const fetchAssessments = (token: string, course: string) => {
-    fetch(`http://localhost:5000/dashboard/assessments?course=${course}`, {
+    apiFetch(`/dashboard/assessments?course=${course}`, {
       headers: { Authorization: token },
     })
       .then((r) => r.json())
@@ -58,7 +59,7 @@ export default function Assessments({ activeCourse }: { activeCourse: string }) 
   };
 
   useEffect(() => {
-    const token = localStorage.getItem("token");
+    const token = "cookie";
     if (!token || !activeCourse) { setLoading(false); return; }
     setLoading(true);
     fetchAssessments(token, activeCourse);
@@ -87,13 +88,13 @@ export default function Assessments({ activeCourse }: { activeCourse: string }) 
 
   const submitScore = () => {
     if (!activeTest) return;
-    const token = localStorage.getItem("token");
+    const token = "cookie";
     if (!token) return;
 
     const correctCount = answers.filter((a, i) => a === sampleMCQ[i]?.answer).length;
     const score = Math.round((correctCount / sampleMCQ.length) * 100);
 
-    fetch("http://localhost:5000/dashboard/assessments/submit", {
+    apiFetch("/dashboard/assessments/submit", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: token },
       body: JSON.stringify({ courseSlug: activeCourse, assessmentId: activeTest.assessmentId, score }),

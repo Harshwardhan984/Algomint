@@ -1,3 +1,4 @@
+import { apiFetch } from '../utils/api';
 import { useState, useEffect } from "react";
 
 const weeklyHours = [
@@ -40,15 +41,15 @@ export default function Progress({ activeCourse }: { activeCourse: string }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const token = localStorage.getItem("token");
+    const token = "cookie";
     if (!token || !activeCourse) {
       setLoading(false);
       return;
     }
     setLoading(true);
     Promise.all([
-      fetch(`http://localhost:5000/dashboard/stats?course=${activeCourse}`, { headers: { Authorization: token } }).then((r) => r.json()),
-      fetch(`http://localhost:5000/dashboard/training?course=${activeCourse}`, { headers: { Authorization: token } }).then((r) => r.json()),
+      apiFetch(`/dashboard/stats?course=${activeCourse}`).then((r) => r.json()),
+      apiFetch(`/dashboard/training?course=${activeCourse}`).then((r) => r.json()),
     ])
       .then(([statsData, trainingData]) => {
         if (statsData) setStats(statsData);

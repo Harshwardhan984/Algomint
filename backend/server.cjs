@@ -22,21 +22,101 @@ const mongoose = require('mongoose');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const { Resend } = require('resend');
+const crypto = require('crypto');
+const rateLimit = require('express-rate-limit');
+
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 5, // Limit each IP to 5 requests per windowMs
+  message: { error: "Too many login attempts from this IP, please try again after 15 minutes" }
+});
 
 const resend = new Resend(process.env.RESEND_API_KEY);
-const otpCache = new Map();
+const otpSchema = new mongoose.Schema({
+  email: { type: String, required: true, unique: true },
+  otp: { type: String, required: true },
+  attempts: { type: Number, default: 0 },
+  createdAt: { type: Date, default: Date.now, expires: 300 }
+});
+const Otp = mongoose.model('Otp', otpSchema);
+
+const cookieParser = require('cookie-parser');
+const multer = require('multer');
+const { v2: cloudinary } = require('cloudinary');
+const { CloudinaryStorage } = require('multer-storage-cloudinary');
+
+cloudinary.config({
+  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+  api_key: process.env.CLOUDINARY_API_KEY,
+  api_secret: process.env.CLOUDINARY_API_SECRET
+});
+
+const storage = new CloudinaryStorage({
+  cloudinary: cloudinary,
+  params: {
+    folder: 'algomint',
+    allowed_formats: ['jpg', 'png', 'jpeg', 'webp', 'pdf'],
+    transformation: [
+      { flags: 'sanitize' }, // Scrubs EXIF data and sanitizes polyglot payloads
+      { flags: 'attachment' } // Forces download rather than inline execution to prevent XSS
+    ]
+  },
+});
+
+const upload = multer({ storage: storage, limits: { fileSize: 5 * 1024 * 1024 } });
 
 const app = express();
-app.use(cors());
-app.use(express.json({ limit: '10mb' })); // allow base64 screenshot payloads up to ~7.5 MB decoded
+const allowedOrigins = [
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+  'http://localhost:3000',
+  process.env.FRONTEND_URL // Configure this in your production .env
+].filter(Boolean);
+
+app.use(cors({ 
+  origin: (origin, callback) => {
+    // Allow requests with no origin (like mobile apps or curl requests)
+    if (!origin || allowedOrigins.includes(origin)) {
+      callback(null, true);
+    } else {
+      callback(new Error('Not allowed by CORS'));
+    }
+  }, 
+  credentials: true 
+}));
+
+// ======================
+// ✅ CSRF PROTECTION
+// ======================
+app.use((req, res, next) => {
+  if (['POST', 'PUT', 'DELETE', 'PATCH'].includes(req.method)) {
+    const origin = req.headers.origin || req.headers.referer;
+    if (!origin) {
+      return res.status(403).json({ error: "CSRF Protection: Missing Origin header" });
+    }
+    
+    // Check if the origin matches any of the allowed origins
+    const isValidOrigin = allowedOrigins.some(allowed => origin.startsWith(allowed));
+    if (!isValidOrigin) {
+      return res.status(403).json({ error: "CSRF Protection: Invalid Origin" });
+    }
+  }
+  next();
+});
+app.use(cookieParser());
+app.use(express.json({ limit: '1mb' })); // DoS mitigation: reduced payload size to 1MB
 
 const FILE = path.join(__dirname, 'enrollments.csv');
-const JWT_SECRET = process.env.JWT_SECRET || "fallback_secret_key";
+const JWT_SECRET = process.env.JWT_SECRET;
+if (!JWT_SECRET) {
+  console.error("WARNING: JWT_SECRET is not defined. Authentication will fail.");
+}
 
 // ======================
 // ✅ MongoDB Connection
 // ======================
-mongoose.connect('mongodb://127.0.0.1:27017/enrollmentsDB')
+const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/enrollmentsDB';
+mongoose.connect(MONGODB_URI)
   .then(async () => {
     console.log('MongoDB Connected');
     // Drop old incorrect unique indexes that lack courseSlug to avoid E11000 duplicate key errors
@@ -74,14 +154,15 @@ const userSchema = new mongoose.Schema({
   name: String,
   email: { type: String, unique: true },
   password: { type: String, required: true },
-  lastPasswordResetAt: { type: Date }
+  lastPasswordResetAt: { type: Date },
+  isAdmin: { type: Boolean, default: false }
 });
 const User = mongoose.model('User', userSchema);
 
 // ======================
 // ✅ LOGIN
 // ======================
-app.post('/login', async (req, res) => {
+app.post('/login', loginLimiter, async (req, res) => {
   let { email, password } = req.body;
   if (!email || !password) return res.status(400).json({ error: "Email and password are required" });
   email = email.toLowerCase().trim();
@@ -92,8 +173,10 @@ app.post('/login', async (req, res) => {
   const isMatch = await bcrypt.compare(password, user.password);
   if (!isMatch) return res.status(400).json({ error: "Invalid email or password" });
 
+  if (!JWT_SECRET) return res.status(500).json({ error: "Server authentication is disabled." });
   const token = jwt.sign({ id: user._id }, JWT_SECRET, { expiresIn: "1d" });
-  res.json({ token, name: user.name, email: user.email });
+  res.cookie('token', token, { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'strict', maxAge: 24 * 60 * 60 * 1000 });
+  res.json({ name: user.name, email: user.email, isAdmin: user.isAdmin });
 });
 
 // ======================
@@ -104,16 +187,16 @@ app.post('/send-signup-otp', async (req, res) => {
   if (!email) return res.status(400).json({ error: "Email is required" });
   email = email.toLowerCase().trim();
 
-  const cached = otpCache.get(email);
-  if (cached && Date.now() - cached.createdAt < 30000) {
+  const cached = await Otp.findOne({ email });
+  if (cached && Date.now() - cached.createdAt.getTime() < 30000) {
     return res.status(429).json({ error: "Please wait 30 seconds before requesting a new OTP." });
   }
 
   const user = await User.findOne({ email });
   if (user) return res.status(400).json({ error: "User already exists. Please sign in." });
 
-  const otp = Math.floor(100000 + Math.random() * 900000).toString();
-  otpCache.set(email, { otp, createdAt: Date.now(), expiresAt: Date.now() + 5 * 60 * 1000 });
+  const otp = crypto.randomInt(100000, 1000000).toString();
+  await Otp.findOneAndUpdate({ email }, { otp, attempts: 0, createdAt: new Date() }, { upsert: true, new: true });
 
   try {
     await resend.emails.send({
@@ -135,14 +218,22 @@ app.post('/signup', async (req, res) => {
   email = email.toLowerCase().trim();
   otp = String(otp).trim();
 
-  const cached = otpCache.get(email);
+  const cached = await Otp.findOne({ email });
   if (!cached) return res.status(400).json({ error: "No OTP found or expired" });
-  if (Date.now() > cached.expiresAt) {
-    otpCache.delete(email);
+  if (Date.now() - cached.createdAt.getTime() > 5 * 60 * 1000) {
+    await Otp.deleteOne({ email });
     return res.status(400).json({ error: "OTP expired" });
   }
-  if (cached.otp !== otp) return res.status(400).json({ error: "Invalid OTP" });
-  otpCache.delete(email);
+  if (cached.otp !== otp) {
+    cached.attempts = (cached.attempts || 0) + 1;
+    if (cached.attempts >= 5) {
+      await Otp.deleteOne({ email });
+      return res.status(400).json({ error: "Too many failed attempts. Please request a new OTP." });
+    }
+    await cached.save();
+    return res.status(400).json({ error: "Invalid OTP" });
+  }
+  await Otp.deleteOne({ email });
 
   const existingUser = await User.findOne({ email });
   if (existingUser) return res.status(400).json({ error: "User already exists. Please sign in." });
@@ -150,8 +241,10 @@ app.post('/signup', async (req, res) => {
   const hashedPassword = await bcrypt.hash(password, 10);
   const user = await new User({ name, email, password: hashedPassword }).save();
   
+  if (!JWT_SECRET) return res.status(500).json({ error: "Server authentication is disabled." });
   const token = jwt.sign({ id: user._id }, JWT_SECRET, { expiresIn: "1d" });
-  res.json({ token, name: user.name, email: user.email, isNewUser: true });
+  res.cookie('token', token, { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'strict', maxAge: 24 * 60 * 60 * 1000 });
+  res.json({ name: user.name, email: user.email, isAdmin: user.isAdmin, isNewUser: true });
 });
 
 // ======================
@@ -162,13 +255,13 @@ app.post('/send-reset-otp', async (req, res) => {
   if (!email) return res.status(400).json({ error: "Email is required" });
   email = email.toLowerCase().trim();
 
-  const cached = otpCache.get(email);
-  if (cached && Date.now() - cached.createdAt < 30000) {
+  const cached = await Otp.findOne({ email });
+  if (cached && Date.now() - cached.createdAt.getTime() < 30000) {
     return res.status(429).json({ error: "Please wait 30 seconds before requesting a new OTP." });
   }
 
   const user = await User.findOne({ email });
-  if (!user) return res.status(400).json({ error: "User not found." });
+  if (!user) return res.json({ message: "If an account with that email exists, an OTP has been sent." });
 
   if (user.lastPasswordResetAt) {
     const daysSinceReset = (Date.now() - user.lastPasswordResetAt.getTime()) / (1000 * 60 * 60 * 24);
@@ -177,8 +270,8 @@ app.post('/send-reset-otp', async (req, res) => {
     }
   }
 
-  const otp = Math.floor(100000 + Math.random() * 900000).toString();
-  otpCache.set(email, { otp, createdAt: Date.now(), expiresAt: Date.now() + 5 * 60 * 1000 });
+  const otp = crypto.randomInt(100000, 1000000).toString();
+  await Otp.findOneAndUpdate({ email }, { otp, attempts: 0, createdAt: new Date() }, { upsert: true, new: true });
 
   try {
     await resend.emails.send({
@@ -187,7 +280,7 @@ app.post('/send-reset-otp', async (req, res) => {
       subject: 'Reset Your Algomint Password',
       html: `<p>Your password reset OTP is: <strong>${otp}</strong></p><p>It is valid for 5 minutes. If you didn't request this, you can safely ignore this email.</p>`
     });
-    res.json({ message: "OTP sent successfully" });
+    res.json({ message: "If an account with that email exists, an OTP has been sent." });
   } catch (err) {
     res.status(500).json({ error: "Failed to send OTP email" });
   }
@@ -200,14 +293,21 @@ app.post('/reset-password', async (req, res) => {
   email = email.toLowerCase().trim();
   otp = String(otp).trim();
 
-  const cached = otpCache.get(email);
+  const cached = await Otp.findOne({ email });
   if (!cached) return res.status(400).json({ error: "No OTP found or expired" });
-  if (Date.now() > cached.expiresAt) {
-    otpCache.delete(email);
+  if (Date.now() - cached.createdAt.getTime() > 5 * 60 * 1000) {
+    await Otp.deleteOne({ email });
     return res.status(400).json({ error: "OTP expired" });
   }
-  if (cached.otp !== otp) return res.status(400).json({ error: "Invalid OTP" });
-  otpCache.delete(email);
+  if (cached.otp !== otp) {
+    cached.attempts = (cached.attempts || 0) + 1;
+    if (cached.attempts >= 5) {
+      await Otp.deleteOne({ email });
+      return res.status(400).json({ error: "Too many failed attempts. Please request a new OTP." });
+    }
+    return res.status(400).json({ error: "Invalid OTP" });
+  }
+  await Otp.deleteOne({ email });
 
   const user = await User.findOne({ email });
   if (!user) return res.status(400).json({ error: "User not found." });
@@ -230,7 +330,7 @@ app.post('/reset-password', async (req, res) => {
 // ✅ AUTH MIDDLEWARE
 // ======================
 const authMiddleware = (req, res, next) => {
-  const token = req.headers.authorization;
+  const token = req.cookies.token;
 
   if (!token) return res.status(401).json({ error: "No token" });
 
@@ -242,6 +342,27 @@ const authMiddleware = (req, res, next) => {
     res.status(401).json({ error: "Invalid token" });
   }
 };
+
+app.get('/auth/status', authMiddleware, async (req, res) => {
+  const user = await User.findById(req.user.id);
+  if (!user) return res.status(401).json({ error: 'User not found' });
+  res.json({ isLoggedIn: true, name: user.name, email: user.email, isAdmin: user.isAdmin });
+});
+
+app.post('/logout', (req, res) => {
+  res.clearCookie('token');
+  res.json({ message: 'Logged out successfully' });
+});
+
+// ======================
+// ✅ FILE UPLOAD
+// ======================
+app.post('/upload', authMiddleware, upload.single('file'), (req, res) => {
+  if (!req.file) {
+    return res.status(400).json({ error: 'No file provided or invalid file format.' });
+  }
+  res.json({ url: req.file.path });
+});
 
 // ======================
 // ✅ ENROLL SCHEMA
@@ -255,7 +376,7 @@ const enrollmentSchema = new mongoose.Schema({
   abilitySupport: Boolean,
   acknowledged: Boolean,
   amount: Number,
-  paymentScreenshot: String,
+  paymentScreenshotUrl: String,
   paymentStatus: { type: String, default: 'pending' },
   createdAt: { type: Date, default: Date.now }
 });
@@ -265,16 +386,11 @@ const Enrollment = mongoose.model('Enrollment', enrollmentSchema);
 // ✅ CSV INIT
 // ======================
 if (!fs.existsSync(FILE)) {
-  fs.writeFileSync(
-    FILE,
-    'Date,Time,Name,Email,Phone,Course,Message,AbilitySupport,Acknowledged,Amount,PaymentStatus\n'
-  );
+  fs.writeFileSync(FILE, "Date,Time,Name,Email,Phone,Course,Message,AbilitySupport,Acknowledged\n");
 }
 
-const safe = (str) => `"${String(str || '').replace(/"/g, '""')}"`;
-
 // ======================
-// ✅ PROTECTED ENROLL API
+// ✅ ENROLL (WITH AUTH)
 // ======================
 app.post('/enroll', authMiddleware, async (req, res) => {
   const { name, email, phone, course, message, abilitySupport, acknowledged } = req.body;
@@ -323,14 +439,14 @@ app.post('/enroll', authMiddleware, async (req, res) => {
 // ✅ PAYMENT CONFIRM
 // ======================
 app.post('/payment-confirm', authMiddleware, async (req, res) => {
-  const { name, email, phone, course, message, abilitySupport, acknowledged, amount, paymentScreenshot } = req.body;
+  const { name, email, phone, course, message, abilitySupport, acknowledged, amount, paymentScreenshotUrl } = req.body;
 
   if (!name || !email || !phone || !course || !Array.isArray(course) || course.length === 0) {
     return res.status(400).json({ error: 'Missing required fields' });
   }
 
-  if (!paymentScreenshot) {
-    return res.status(400).json({ error: 'Payment screenshot is required' });
+  if (!paymentScreenshotUrl) {
+    return res.status(400).json({ error: 'Payment screenshot URL is required' });
   }
 
   if (!amount || typeof amount !== 'number') {
@@ -344,7 +460,7 @@ app.post('/payment-confirm', authMiddleware, async (req, res) => {
     await new Enrollment({
       name, email, phone, course, message,
       abilitySupport, acknowledged,
-      amount, paymentScreenshot,
+      amount, paymentScreenshotUrl,
       paymentStatus: 'pending'
     }).save();
 
@@ -462,12 +578,27 @@ app.post('/payment-confirm', authMiddleware, async (req, res) => {
 // ======================
 // ✅ GET APIs
 // ======================
-app.get('/enrollments', async (_req, res) => {
+// ======================
+// ✅ ADMIN MIDDLEWARE
+// ======================
+const adminMiddleware = async (req, res, next) => {
+  try {
+    const user = await User.findById(req.user.id);
+    if (!user || !user.isAdmin) {
+      return res.status(403).json({ error: "Access Denied: Administrator privileges required." });
+    }
+    next();
+  } catch (err) {
+    res.status(500).json({ error: "Server error during authorization" });
+  }
+};
+
+app.get('/enrollments', authMiddleware, adminMiddleware, async (_req, res) => {
   const data = await Enrollment.find().sort({ createdAt: -1 });
   res.json(data);
 });
 
-app.get('/enrollments.csv', (_req, res) => {
+app.get('/enrollments.csv', authMiddleware, adminMiddleware, (_req, res) => {
   res.sendFile(FILE);
 });
 
@@ -486,7 +617,7 @@ const userProfileSchema = new mongoose.Schema({
   linkedin: { type: String, default: "" },
   bio: { type: String, default: "" },
   skills: { type: [String], default: [] },
-  resumeBase64: { type: String, default: "" },
+  resumeUrl: { type: String, default: "" },
   resumeName: { type: String, default: "" },
   dob: { type: String, default: "" },
   yearOfStudy: { type: String, default: "" },
@@ -521,7 +652,7 @@ const userAssignmentSchema = new mongoose.Schema({
   assignmentId: Number, title: String, module: String, due: String,
   status: { type: String, enum: ['pending', 'submitted', 'reviewed', 'rejected'], default: 'pending' },
   description: String,
-  submissionFile: { type: String, default: "" },
+  submissionUrl: { type: String, default: "" },
   submissionFileName: { type: String, default: "" },
   rejectionNote: { type: String, default: "" }
 });
@@ -690,11 +821,11 @@ app.get('/dashboard/profile', authMiddleware, async (req, res) => {
 
 app.put('/dashboard/profile', authMiddleware, async (req, res) => {
   const userId = req.user.id;
-  const { name, phone, college, github, linkedin, bio, skills, resumeBase64, resumeName } = req.body;
+  const { name, phone, college, github, linkedin, bio, skills, resumeUrl, resumeName } = req.body;
   try {
     const updated = await UserProfile.findOneAndUpdate(
       { userId },
-      { name, phone, college, github, linkedin, bio, skills, resumeBase64, resumeName },
+      { name, phone, college, github, linkedin, bio, skills, resumeUrl, resumeName },
       { new: true }
     );
     res.json(updated);
@@ -900,11 +1031,11 @@ app.get('/dashboard/assignments', authMiddleware, async (req, res) => {
 
 app.post('/dashboard/assignments/submit', authMiddleware, async (req, res) => {
   const userId = req.user.id;
-  const { assignmentId, courseSlug, submissionFile, submissionFileName } = req.body;
+  const { assignmentId, courseSlug, submissionUrl, submissionFileName } = req.body;
   try {
     const updated = await UserAssignment.findOneAndUpdate(
       { userId, courseSlug, assignmentId },
-      { status: "submitted", submissionFile, submissionFileName, rejectionNote: "" },
+      { status: "submitted", submissionUrl, submissionFileName, rejectionNote: "" },
       { new: true }
     );
     res.json({ message: "Assignment submitted", assignment: updated });
@@ -1043,6 +1174,105 @@ app.post('/dashboard/assessments/submit', authMiddleware, async (req, res) => {
 // ======================
 // ✅ SERVER START
 // ======================
+
+// ==========================================
+// ✅ ADMIN PANEL ENDPOINTS
+// ==========================================
+
+app.get('/api/admin/enrollments', authMiddleware, adminMiddleware, async (req, res) => {
+  try {
+    const enrollments = await Enrollment.find().sort({ createdAt: -1 });
+    res.json(enrollments);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Failed to fetch enrollments" });
+  }
+});
+
+app.put('/api/admin/enrollments/:id/verify', authMiddleware, adminMiddleware, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const enrollment = await Enrollment.findByIdAndUpdate(
+      id,
+      { paymentStatus: 'verified' },
+      { new: true }
+    );
+    if (!enrollment) {
+      return res.status(404).json({ error: "Enrollment not found" });
+    }
+    res.json({ message: "Enrollment verified", enrollment });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Failed to verify enrollment" });
+  }
+});
+
+const materialSchema = new mongoose.Schema({
+  courseSlug: String,
+  title: String,
+  url: String,
+  type: { type: String, enum: ['pdf', 'doc', 'image', 'link', 'other'], default: 'link' },
+  createdAt: { type: Date, default: Date.now }
+});
+const Material = mongoose.model('Material', materialSchema);
+
+// Public route for students to fetch materials
+app.get('/api/admin/materials', authMiddleware, async (req, res) => {
+  const courseSlug = req.query.course;
+  try {
+    const query = courseSlug ? { courseSlug } : {};
+    const materials = await Material.find(query).sort({ createdAt: -1 });
+    res.json(materials);
+  } catch (err) {
+    res.status(500).json({ error: "Failed to fetch materials" });
+  }
+});
+
+// Admin only route for posting materials
+app.post('/api/admin/materials', authMiddleware, adminMiddleware, async (req, res) => {
+  try {
+    const { courseSlug, title, url, type } = req.body;
+    const material = await new Material({ courseSlug, title, url, type }).save();
+    res.json({ message: "Material added", material });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Failed to add material" });
+  }
+});
+
+// Admin only route for deleting materials
+app.delete('/api/admin/materials/:id', authMiddleware, adminMiddleware, async (req, res) => {
+  try {
+    await Material.findByIdAndDelete(req.params.id);
+    res.json({ message: "Material deleted" });
+  } catch (err) {
+    res.status(500).json({ error: "Failed to delete material" });
+  }
+});
+
+
+// ==========================================
+// ✅ ADMIN ATTENDANCE API
+// ==========================================
+app.post('/api/admin/attendance', authMiddleware, adminMiddleware, async (req, res) => {
+  try {
+    const { userId, courseSlug, date, login, logout, hours, status } = req.body;
+    if (!userId || !courseSlug || !date || !status) {
+      return res.status(400).json({ error: "Missing required fields" });
+    }
+    
+    // Upsert the attendance record
+    const record = await AttendanceRecord.findOneAndUpdate(
+      { userId, courseSlug, date },
+      { userId, courseSlug, date, login: login || "", logout: logout || "", hours: hours || "8", status },
+      { upsert: true, new: true }
+    );
+    res.json({ message: "Attendance logged successfully", record });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Failed to log attendance" });
+  }
+});
 app.listen(5000, () => {
   console.log('🚀 Server running on http://localhost:5000');
 });

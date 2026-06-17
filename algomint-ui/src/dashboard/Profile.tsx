@@ -1,3 +1,4 @@
+import { apiFetch } from '../utils/api';
 import { useState, useEffect } from "react";
 import ProfileCompletionModal from "./ProfileCompletionModal";
 
@@ -55,15 +56,15 @@ export default function Profile() {
   const [completionPercentage, setCompletionPercentage] = useState(100);
 
   const fetchProfileAndStatus = () => {
-    const token = localStorage.getItem("token");
+    const token = "cookie";
     if (!token) {
       setLoading(false);
       return;
     }
 
     Promise.all([
-      fetch("http://localhost:5000/dashboard/profile", { headers: { Authorization: token } }),
-      fetch("http://localhost:5000/api/user/profile/completion-status", { headers: { Authorization: token } })
+      apiFetch("/dashboard/profile"),
+      apiFetch("/api/user/profile/completion-status")
     ])
       .then(async ([profileRes, statusRes]) => {
         const profileData = await profileRes.json();
@@ -88,8 +89,8 @@ export default function Profile() {
           };
           setProfile(profileInfo);
           setDraft(profileInfo);
-          if (profileData.resumeBase64 && profileData.resumeName) {
-            setSavedResume({ name: profileData.resumeName, base64: profileData.resumeBase64 });
+          if (profileData.resumeUrl && profileData.resumeName) {
+            setSavedResume({ name: profileData.resumeName, base64: profileData.resumeUrl });
           }
         }
 
@@ -116,24 +117,18 @@ export default function Profile() {
     fetchProfileAndStatus();
   }, []);
 
-  const toBase64 = (file: File): Promise<string> =>
-    new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.readAsDataURL(file);
-      reader.onload = () => resolve(reader.result as string);
-      reader.onerror = (error) => reject(error);
-    });
+  
 
   const save = async () => {
-    const token = localStorage.getItem("token");
+    const token = "cookie";
     if (!token) return;
 
-    let resumeBase64 = savedResume?.base64 || "";
+    let resumeUrl = savedResume?.base64 || "";
     let resumeName = savedResume?.name || "";
 
     if (resumeFile) {
       try {
-        resumeBase64 = await toBase64(resumeFile);
+        resumeUrl = await toBase64(resumeFile);
         resumeName = resumeFile.name;
       } catch (err) {
         console.error("Base64 conversion error:", err);
@@ -142,11 +137,11 @@ export default function Profile() {
 
     const payload = {
       ...draft,
-      resumeBase64,
+      resumeUrl,
       resumeName,
     };
 
-    fetch("http://localhost:5000/dashboard/profile", {
+    apiFetch("/dashboard/profile", {
       method: "PUT",
       headers: {
         "Content-Type": "application/json",
@@ -175,8 +170,8 @@ export default function Profile() {
           };
           setProfile(updatedProfile);
           setDraft(updatedProfile);
-          if (data.resumeBase64 && data.resumeName) {
-            setSavedResume({ name: data.resumeName, base64: data.resumeBase64 });
+          if (data.resumeUrl && data.resumeName) {
+            setSavedResume({ name: data.resumeName, base64: data.resumeUrl });
             setResumeFile(null);
           } else {
             setSavedResume(null);

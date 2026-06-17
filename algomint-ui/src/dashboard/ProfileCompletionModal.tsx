@@ -1,3 +1,4 @@
+import { apiFetch } from '../utils/api';
 import { useState, useEffect, type FC } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -56,8 +57,8 @@ const ProfileCompletionModal: FC<ProfileCompletionModalProps> = ({
     setError('');
     setSuccessMsg('');
     try {
-      const token = localStorage.getItem('token');
-      const res = await fetch('http://localhost:5000/api/user/profile', {
+      const token = "cookie";
+      const res = await apiFetch('/api/user/profile', {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
@@ -87,8 +88,8 @@ const ProfileCompletionModal: FC<ProfileCompletionModalProps> = ({
   const handleSkip = async () => {
     setLoading(true);
     try {
-      const token = localStorage.getItem('token');
-      await fetch('http://localhost:5000/api/user/profile', {
+      const token = "cookie";
+      await apiFetch('/api/user/profile', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', Authorization: token || '' },
         body: JSON.stringify({ skip: true })

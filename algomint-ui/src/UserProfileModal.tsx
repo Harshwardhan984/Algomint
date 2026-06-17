@@ -1,3 +1,4 @@
+import { apiFetch } from './utils/api';
 /**
  * UserProfileModal.tsx — Standalone user profile overlay.
  *
@@ -55,10 +56,10 @@ const UserProfileModal: FC<Props> = ({ open, onClose, userName, userEmail }) => 
   useEffect(() => {
     if (!open) return;
     setLoading(true);
-    const token = localStorage.getItem('token');
+    const token = "cookie";
     if (!token) { setLoading(false); return; }
 
-    fetch('http://localhost:5000/dashboard/profile', {
+    apiFetch('/dashboard/profile', {
       headers: { Authorization: token },
     })
       .then((r) => r.json())
